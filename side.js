@@ -6,6 +6,7 @@ import { label } from "./boxes.js";
 import { pinBox, VOTABLE, votesOf } from "./draw.js";
 import { frames } from "./export.js";
 import { linkDialog, drop } from "./bar.js";
+import { fromMeeting } from "./meeting.js";
 import { on, setTool } from "./input.js";
 import { box, cam, dirty, fitAll, goto, selected, setStore, store, toScreen, ui, union } from "./view.js";
 import { Store } from "./store.js";
@@ -162,7 +163,8 @@ function ai() {
   const c = h("button.btn.wide", { disabled: texts.length < 3, onclick: () => work(c, { task: "cluster", text: texts.map((i, n) => `${n + 1}. ${i.text}`).join("\n") }, d => putCluster(d, texts)) }, icon("group"), h("span", {}, "似たものでまとめる"));
   const s = h("button.btn.wide", { disabled: texts.length < 2, onclick: () => work(s, { task: "summary", text: texts.map(i => `- ${i.text}`).join("\n") }, d => putSummary(d, texts)) }, icon("text"), h("span", {}, "要点をまとめる"));
   return [
-    h("h3", {}, "新しく作る"),
+    h("h3", {}, "会議のまとめ"), h("button.btn.wide", { onclick: () => fromMeeting(A.board) }, icon("ai"), h("span", {}, store.meta.plan ? "まとめを新しくする" : "会議から作る")),
+    h("h3.gap", {}, "新しく作る"),
     h("div.seg.four", {}, HOW.map(([k, n]) => h("button", { "aria-pressed": String(k === memo.how), onclick() { memo.how = k; draw(); } }, n))), t,
     memo.how === "ideas" ? h("label.line", {}, "枚数", (x => (x.value = memo.n, x))(h("select", { onchange(e) { memo.n = +e.target.value; } }, [6, 12, 20, 30].map(n => h("option", { value: n }, `${n}枚`))))) : h("label.line.group", { hidden: true }, "会議ログ", pick), go,
     h("h3.gap", {}, texts.length ? `選んでいる${texts.length}枚を整理する` : "選んだ付箋を整理する"), !texts.length && h("p.hint", {}, "ボードの付箋を囲んで選ぶと使えます。"), c, s,

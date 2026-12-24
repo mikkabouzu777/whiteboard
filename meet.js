@@ -8,6 +8,7 @@ import { frames } from "./export.js";
 import { face } from "./side.js";
 import { PEOPLE } from "./shapes.js";
 import { dial, invited, remote } from "./net.js";
+import { busy, making, pill, place } from "./place.js";
 import { cam, dirty, goto, onMove, onPaint, store, toScreen, ui, viewBox } from "./view.js";
 
 let ws = null, wait = 500, cid = "", boot = "", live = null, dead = false, last = {}, skew = 0;
@@ -102,7 +103,9 @@ function take(m, ready) {
       if (following && !next.has(following)) follow(null);
       break;
     }
-    case "eph": heard(m.from, m.k, m.d || {});
+    case "eph": heard(m.from, m.k, m.d || {}); break;
+    case "making": making(m); center(); break;
+    case "plan": place(m); break;
   }
 }
 const num = v => typeof v === "number" && isFinite(v);
@@ -195,12 +198,12 @@ export function sharePop(anchor) {
 
 // ---- 真ん中の帯：タイマーと投票 ----
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-let rang = null, tick = 0;
+let rang = null, tick = 0, beat = 0;
 function chime() {
   try { const c = new AudioContext(); [660, 880, 1175].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * .18; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .7); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .75); }); setTimeout(() => c.close(), 1800); } catch { /* 音が出せなくても、知らせは出る */ }
 }
 export function center() {
-  clearTimeout(tick);
+  clearTimeout(tick); clearTimeout(beat);
   const { timer: t, vote: v } = store.meta, out = [], set = p => store.change([["meta", p]], { history: false }), ro = store.readonly;
   ui.vote = v && typeof v === "object" ? v : null;
   if (t) {
@@ -210,6 +213,8 @@ export function center() {
     if (t.stop == null && !over) tick = setTimeout(center, 250);
   }
   if (v?.on) out.push(h("div.pill", {}, icon("vote"), h("span", {}, "投票中　残り ", h("b.clock", {}, Math.max(0, v.per - A.usedVotes())), "票"), h("small", {}, "クリックで1票、Shift を押しながらで取り消し"), !ro && h("button.btn.small.main", { onclick() { set({ "vote/on": null }); on.side("votes"); } }, "終わる")));
+  const p = pill(center); if (p) out.push(p);
+  if (busy()) beat = setTimeout(center, 1000);
   $("#center").replaceChildren(...out);
 }
 export function timerPop(anchor) {

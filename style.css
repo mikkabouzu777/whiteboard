@@ -72,7 +72,7 @@ select { cursor: pointer; }
 #corner { position: fixed; right: 12px; bottom: 12px; padding: 4px; display: flex; align-items: center; } .zoom { min-width: 48px; font-size: 13px; font-weight: 500; height: 36px; border-radius: 8px; } .zoom:hover { background: var(--fill); }
 #mini { position: fixed; right: 12px; bottom: 66px; width: 220px; height: 140px; touch-action: none; cursor: pointer; }
 #center { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
-.pill { pointer-events: auto; background: #fff; box-shadow: var(--shade); border-radius: 24px; min-height: 48px; padding: 4px 10px 4px 16px; display: flex; align-items: center; gap: 12px; white-space: nowrap; } .pill small { color: var(--dim); } .pill.over .clock { color: var(--red); }
+.pill { pointer-events: auto; background: #fff; box-shadow: var(--shade); border-radius: 24px; min-height: 48px; padding: 4px 10px 4px 16px; display: flex; align-items: center; gap: 12px; white-space: nowrap; } .pill small { color: var(--dim); } .pill .long { white-space: normal; max-width: min(440px, 60vw); font-size: 14px; } .pill small { overflow: hidden; text-overflow: ellipsis; max-width: 300px; } .pill.over .clock { color: var(--red); }
 .clock { font: 600 18px/1 "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
 .bar { position: fixed; left: 0; top: 0; display: flex; align-items: center; padding: 4px; gap: 1px; white-space: nowrap; } .bar hr { width: 1px; height: 22px; margin: 0 4px; }
 .bar .main { padding: 0 12px 0 9px; } .bar .main:last-child { padding: 0 14px; }
