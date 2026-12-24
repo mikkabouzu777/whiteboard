@@ -370,10 +370,10 @@ function down(e) {
   const blank = () => { const f = !e.shiftKey && !finger && frameAt(p); A.select(f && !f.locked ? [f.id] : []); };
   return finger ? pan(e, blank) : marquee(e, blank);
 }
-/** 押した所にある「経緯」の札。選んである部品の、角や線の端を優先する。 */
+/** 押した所にある、経緯の下矢印。矢印の真上でなければ、選んである部品の角や線の端を優先する。 */
 function whyFor(e, p) {
   const finger = e.pointerType === "touch";
-  return ["select", "hand"].includes(ui.tool) && !handleAt(e.clientX, e.clientY, finger && !whyAt(p) ? 18 : 9) && whyAt(p, (finger ? 10 : 2) / cam.z) || null;
+  return ["select", "hand"].includes(ui.tool) && (whyAt(p) || !handleAt(e.clientX, e.clientY, finger ? 18 : 9) && whyAt(p, (finger ? 10 : 2) / cam.z)) || null;
 }
 function reactAt(it, p) { const q = local(it, p); return reactions(it).find(r => q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h); }
 const badge = (it, p) => { const q = local(it, p), s = 20 / Math.max(cam.z, .5); return Math.hypot(q.x - it.w + s * .1, q.y - s * .1) < s * .7; };

@@ -94,12 +94,12 @@ export function hitAt(p, ok = () => true) {
   for (let i = s.length - 1; i >= 0; i--) if (ok(s[i]) && hits(s[i], p)) return s[i];
   return null;
 }
-/** 「経緯」の札が、そこに見えている部品。tol は、札のまわりの余り。 */
+/** 経緯の下矢印が、そこに見えている部品。tol は、矢印のまわりの余り。 */
 export function whyAt(p, tol = 0) {
   const s = store.sorted;
   for (let i = s.length - 1; i >= 0; i--) {
     const it = s[i];
-    if (hasWhy(it, cam.z)) { const b = whyBox(it, cam.z), q = local(it, p); if (q.x >= b.x - tol && q.x <= b.x + b.w + tol && q.y >= b.y - tol / 3 && q.y <= b.y + b.h + tol) return it; }
+    if (hasWhy(it, cam.z)) { const b = whyBox(it, cam.z), q = local(it, p); if (q.x >= b.x - tol && q.x <= b.x + b.w + tol && q.y >= b.y - tol && q.y <= b.y + b.h + tol) return it; }
     if (it.type !== "frame" && hits(it, p, 0)) return null;
   }
   return null;

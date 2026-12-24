@@ -1,7 +1,7 @@
 // 部品を描く。画面でも、書き出しでも、同じ物を使う。
 import { cardGeo, STATUS, TAG_H, tableGeo, textBox } from "./boxes.js";
 import { FONTS, flow, paint } from "./text.js";
-import { shapePath } from "./shapes.js";
+import { inkOn, shapePath } from "./shapes.js";
 import { lineGeo, spin } from "./route.js";
 import { levelOf } from "./mind.js";
 import { url } from "./net.js";
@@ -91,8 +91,8 @@ export const reactions = it => {
   for (const k in it.reacts || {}) { const e = k.slice(0, k.lastIndexOf(":")); (n.get(e) || n.set(e, []).get(e)).push(k.slice(k.lastIndexOf(":") + 1)); }
   return [...n].map(([ch, who], i) => ({ ch, who, x: 6 + i * 48, y: it.h - 10, w: 44, h: 24 }));
 };
-/** 「経緯」の札。下の縁にまたがって出す。小さく見ているときは、読める大きさに近づける。 */
-export const whyBox = (it, zoom) => { const k = 1 / Math.max(zoom, .7), w = 56 * k, h = 22 * k; return { x: Math.max((it.w - w) / 2, it.w - w - 14), y: it.h - h / 2, w, h, k }; };
+/** 経緯を開く下矢印の場所。部品の右下の内側に、小さく出す。 */
+export const whyBox = (it, zoom) => { const k = 1 / Math.max(zoom, .7), w = 22 * k, h = 18 * k; return { x: it.w - w - 4 * k, y: it.h - h - 2 * k, w, h, k }; };
 export const hasWhy = (it, zoom) => !!it.why && !!it.w && it.w * zoom >= 44;
 export const votesOf = (it, sid, uid) => { let n = 0; for (const k in it.votes || {}) { const [s, u] = k.split(":"); if (s === sid && (!uid || u === uid)) n += it.votes[k]; } return n; };
 export const VOTABLE = new Set(["sticky", "shape", "card", "image", "text", "mind"]);
@@ -190,11 +190,10 @@ export function drawItem(ctx, it, env) {
     ctx.font = `600 12px ${FONTS.g}`; ctx.fillText(r.who.length, r.x + 32, r.y + 12.5);
   }
   if (!env.plain && hasWhy(it, zoom)) {
-    const b = whyBox(it, zoom), k = b.k, on = env.why === it.id, x = b.x + b.w - 14 * k, y = b.y + b.h / 2;
-    ctx.fillStyle = on ? "#1D1D1F" : "#FFFFFF"; ctx.strokeStyle = on ? "#1D1D1F" : "#AEAEB2"; ctx.lineWidth = k; ctx.setLineDash([]);
-    ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, b.h / 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = on ? "#FFFFFF" : "#1D1D1F"; ctx.font = `600 ${12 * k}px ${FONTS.g}`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("経緯", b.x + 11 * k, y + .5 * k);
-    ctx.beginPath(); const s = on ? -1 : 1; ctx.moveTo(x - 4 * k, y - 2 * k * s); ctx.lineTo(x + 4 * k, y - 2 * k * s); ctx.lineTo(x, y + 3 * k * s); ctx.closePath(); ctx.fill();
+    const { x, y, w, h, k } = whyBox(it, zoom), on = env.why === it.id, cx = x + w / 2, cy = y + h / 2, d = (on ? -3 : 3) * k;
+    if (it.type === "image") { ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(cx, cy, 9 * k, 0, 7); ctx.fill(); }  // 写真の上でも見えるように
+    ctx.save(); ctx.globalAlpha *= on ? 1 : .6; ctx.strokeStyle = it.type === "image" ? "#1D1D1F" : inkOn(it.type === "sticky" ? it.color : it.fill || it.bg) || "#1D1D1F"; ctx.lineWidth = 2 * k; ctx.lineCap = ctx.lineJoin = "round"; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(cx - 6 * k, cy - d); ctx.lineTo(cx, cy + d); ctx.lineTo(cx + 6 * k, cy - d); ctx.stroke(); ctx.restore();
   }
   if (env.vote && VOTABLE.has(it.type)) {
     const n = votesOf(it, env.vote.id, env.vote.on ? env.uid : null);

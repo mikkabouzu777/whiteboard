@@ -32,7 +32,10 @@ const EMOJI = "👍 👏 ❤️ 🎉 😂 😮 🤔 🙏 🔥 ⭐ ✅ ❌ ❓ �
 
 // ---- 左の道具 ----
 const TOOLS = [["select", "選ぶ", "V"], ["hand", "動かして見る", "H"], "-", ["sticky", "付箋", "N", fSticky], ["text", "文字", "T"], ["shape", "図形", "S", fShape], ["line", "線", "L", fLine], ["pen", "ペン", "P", fPen], ["frame", "枠", "F", fFrame], ["comment", "コメント", "C"], ["more", "ほかの部品", "", fMore], "-", ["template", "ひな形", ""], ["ai", "AIに頼む", ""]];
-const side = () => ({ side: "right" });
+/** スマホなど、狭い画面。道具は下に1列で並べ、よく使う物だけを出す。残りは「ほかの部品」の中。 */
+const small = matchMedia("(max-width: 700px), (max-height: 500px)"), MAIN = ["select", "sticky", "text", "shape", "line", "pen", "more"], REST = [["hand", "動かして見る"], ["frame", "枠"], ["comment", "コメント"], ["template", "ひな形"], ["ai", "AIに頼む"]];
+small.addEventListener("change", () => { closePop(); if ($("#tools").childElementCount) { buildTools(); markTool(ui.tool); } });
+const side = () => ({ side: small.matches ? "bottom" : "right" });
 function fSticky() {
   const set = c => { A.remember("sticky", { color: c }); refreshPop(); };
   return [h("h3", {}, "付箋の色"), swatches(STICKY, A.recall("sticky", { color: "#FFE680" }).color, set), h("button.btn.wide", { onclick() { closePop(); bulk(); } }, "まとめて入れる")];
@@ -60,7 +63,8 @@ const RATIO = [["16:9", 800, 450], ["4:3", 800, 600], ["正方形", 600, 600], [
 function fFrame() { return [h("h3", {}, "枠の大きさ"), h("div.menu", {}, RATIO.map(([n, w, x]) => h("button", { onclick() { setTool("frame", { w, h: x }); } }, h("span.ic", {}, h("i.ratio", { style: { width: `${16 * Math.min(1, w / x)}px`, height: `${16 * Math.min(1, x / w)}px` } })), h("span", {}, n), h("kbd", {}, `${w}×${x}`)))), h("p.hint", {}, "ボードの上を引っぱると、好きな大きさにできます。")]; }
 function fMore() {
   const go = (t, o) => () => { closePop(); setTool(t, o); };
-  return [h("div.menu", {}, [["card", "カード", go("card"), "D"], ["table", "表", tablePick], ["mind", "マインドマップ", go("mind")], ["image", "画像", () => { closePop(); $("#pick").click(); }], ["laser", "指し棒", go("laser"), "K"]].map(([ic, n, f, k]) => h("button", { onclick: f }, icon(ic), h("span", {}, n), k && h("kbd", {}, k)))), h("h3", {}, "スタンプ"), emojis(ch => go("emoji", { ch })())];
+  const rest = small.matches ? REST.filter(r => r[0] !== "ai" || on.role() === "owner").map(([t, n]) => [t, n, () => { closePop(); t === "template" ? templates() : t === "ai" ? on.side("ai") : setTool(t); }]) : [];
+  return [h(small.matches ? "div.more" : "div.menu", {}, [...rest, ["card", "カード", go("card"), "D"], ["table", "表", tablePick], ["mind", "マインドマップ", go("mind")], ["image", "画像", () => { closePop(); $("#pick").click(); }], ["laser", "指し棒", go("laser"), "K"]].map(([ic, n, f, k]) => h("button", { onclick: f }, icon(ic), h("span", {}, n), k && h("kbd", {}, k)))), h("h3", {}, "スタンプ"), emojis(ch => go("emoji", { ch })())];
 }
 export const emojis = run => h("div.emojis", {}, EMOJI.map(ch => h("button", { "aria-label": ch, onclick: () => run(ch) }, ch)));
 function tablePick() {
@@ -71,7 +75,7 @@ function tablePick() {
 }
 export function buildTools() {
   if (store.readonly) return $("#tools").replaceChildren(...TOOLS.slice(0, 2).map(toolBtn), toolBtn(["laser", "指し棒", "K"]));
-  $("#tools").replaceChildren(...TOOLS.filter(t => t[0] !== "ai" || on.role() === "owner").map(t => t === "-" ? h("hr") : toolBtn(t)));  // AIは、持ち主だけが使える
+  $("#tools").replaceChildren(...TOOLS.filter(t => small.matches ? MAIN.includes(t[0]) : t[0] !== "ai" || on.role() === "owner").map(t => t === "-" ? h("hr") : toolBtn(t)));  // AIは、持ち主だけが使える
   $("#undo").replaceChildren(btn("undo", "元に戻す（Ctrl+Z）", () => jump(store.undo()), { id: "b-undo" }), btn("redo", "やり直す（Ctrl+Y）", () => jump(store.redo()), { id: "b-redo" }));
   history();
 }
@@ -86,7 +90,7 @@ const toolBtn = ([t, n, k, fly]) => {
 };
 export function history() { const u = $("#b-undo"); if (u) { u.disabled = !store.undos.length; $("#b-redo").disabled = !store.redos.length; } }
 export function markTool(t) {
-  for (const b of document.querySelectorAll("#tools [data-t]")) b.setAttribute("aria-pressed", String(b.dataset.t === t || b.dataset.t === "pen" && (t === "marker" || t === "eraser") || b.dataset.t === "more" && ["card", "mind", "emoji"].includes(t)));
+  for (const b of document.querySelectorAll("#tools [data-t]")) b.setAttribute("aria-pressed", String(b.dataset.t === t || b.dataset.t === "pen" && (t === "marker" || t === "eraser") || b.dataset.t === "more" && ["card", "mind", "emoji", ...small.matches ? REST.map(r => r[0]) : []].includes(t)));
 }
 /** ひな形などの並びを、空いている所に置いて見せる。 */
 export function drop(items, { show = true, select = true } = {}) {
@@ -261,7 +265,7 @@ onPaint(() => {
   if (hide) return;
   const r = around(b0), a = toScreen(r.x, r.y), z = toScreen(r.x + r.w, r.y + r.h), w = bar.offsetWidth, t = bar.offsetHeight;
   const gap = ui.sel.size === 1 && b0.one && b0.one.type !== "line" ? 44 : 18, up = a.y - t - (b0.one?.type === "frame" ? 34 : gap);
-  const phone = innerWidth <= 700, l = phone ? 8 : 72, low = phone ? 128 : 12, mid = (n, m) => Math.round(clamp(n - w / 2, l, Math.max(l, m - w - 8)));
+  const phone = innerWidth <= 700, l = small.matches ? 8 : 72, low = small.matches ? innerHeight - ($("#tools").offsetTop || innerHeight - 64) + (phone ? 64 : 8) : 12, mid = (n, m) => Math.round(clamp(n - w / 2, l, Math.max(l, m - w - 8)));
   if (phone && ui.edit && edit.byTouch()) { const v = edit.seen(); bar.style.transform = `translate(${mid(v.x + v.w / 2, innerWidth)}px,${Math.round(v.y + 8)}px)`; return; }  // キーボードの上に残る、画面のいちばん上
   let y = up; if (up < 64) y = z.y + gap + 6; if (y + t > innerHeight - low) y = clamp(up, 64, innerHeight - t - low);
   bar.style.transform = `translate(${mid((a.x + z.x) / 2, innerWidth)}px,${Math.round(y)}px)`;

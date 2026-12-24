@@ -132,13 +132,15 @@ export function pop(key, anchor, build, { side = "bottom", cls = "", onclose } =
 }
 /** 開いている面を、動いた相手のそばへ置き直す。 */
 export const movePop = (key, a) => { if (open?.key === key) place(open.el, a, open.side); };
+/** 面を置いてよい、いちばん下。狭い画面では、下に並んだ道具の上まで。 */
+export const floor = () => { const r = $("#tools")?.getBoundingClientRect(); return r?.height && r.width > r.height ? r.top : innerHeight; };
 function place(el, a, side) {
-  const w = el.offsetWidth, t = el.offsetHeight, g = 10;
+  const w = el.offsetWidth, t = el.offsetHeight, g = 10, low = floor();
   let x = side === "right" ? a.right + g : side === "end" ? a.right - w : a.left + (a.width || 0) / 2 - w / 2;
   let y = side === "right" ? a.top + (a.height || 0) / 2 - t / 2 : a.bottom + g;
-  if (side !== "right" && y + t > innerHeight - 8 && a.top - g - t > 8) y = a.top - g - t;
+  if (side !== "right" && y + t > low - 6 && a.top - g - t > 8) y = a.top - g - t;
   el.style.left = `${clamp(x, 8, Math.max(8, innerWidth - w - 8))}px`;
-  el.style.top = `${clamp(y, 8, Math.max(8, innerHeight - t - 8))}px`;
+  el.style.top = `${clamp(y, 8, Math.max(8, low - t - 6))}px`;
 }
 addEventListener("pointerdown", e => {
   if (open && !open.el.contains(e.target) && !open.anchor?.contains(e.target)) closePop();
