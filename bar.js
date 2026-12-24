@@ -71,7 +71,7 @@ function tablePick() {
 }
 export function buildTools() {
   if (store.readonly) return $("#tools").replaceChildren(...TOOLS.slice(0, 2).map(toolBtn), toolBtn(["laser", "指し棒", "K"]));
-  $("#tools").replaceChildren(...TOOLS.map(t => t === "-" ? h("hr") : toolBtn(t)));
+  $("#tools").replaceChildren(...TOOLS.filter(t => t[0] !== "ai" || on.role() === "owner").map(t => t === "-" ? h("hr") : toolBtn(t)));  // AIは、持ち主だけが使える
   $("#undo").replaceChildren(btn("undo", "元に戻す（Ctrl+Z）", () => jump(store.undo()), { id: "b-undo" }), btn("redo", "やり直す（Ctrl+Y）", () => jump(store.redo()), { id: "b-redo" }));
   history();
 }
@@ -194,7 +194,7 @@ function build() {
   sep();
   if (t === "sticky") out.push(b("tag", "タグ", tagPop));
   if (list.length === 1 && !["line", "pen", "frame"].includes(t)) out.push(drops("smile", "反応を付ける", () => emojis(ch => { A.react(store.get(f.id), ch); closePop(); })));
-  if (list.filter(i => (i.text || "").trim() && ["sticky", "card", "shape", "text"].includes(i.type)).length > 2) out.push(b("ai", "AIで整理する", () => on.side("ai")));
+  if (on.role() === "owner" && list.filter(i => (i.text || "").trim() && ["sticky", "card", "shape", "text"].includes(i.type)).length > 2) out.push(b("ai", "AIで整理する", () => on.side("ai")));
   const m = b("dots", "ほかの操作", () => pop("more", m, () => menu(itemMenu())));
   out.push(m);
   return out;

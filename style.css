@@ -141,7 +141,7 @@ dialog > form > textarea { background: var(--fill); border-radius: 12px; padding
 
 @media (max-width: 900px) { .pill small { display: none; } #center { top: 68px; } }
 @media (max-width: 700px) {
-  #title { max-width: 120px; } #acts .btn:nth-child(n+3) { display: none; } #tools { left: 8px; right: 8px; top: auto; bottom: 8px; transform: none; flex-direction: row; overflow: auto; max-width: none; } #tools hr { width: 1px; height: 24px; margin: 8px 2px; } #undo { bottom: 68px; left: 8px; } #corner { bottom: 68px; right: 8px; } #mini { bottom: 122px; } #corner .btn:nth-child(-n+2), #corner .btn:last-child { display: none; } #side { bottom: 124px; } .bar { max-width: calc(100vw - 16px); overflow-x: auto; } #toasts { bottom: 124px; }
+  #title { max-width: 96px; } #people .btn, #people > button:nth-child(n+3) { display: none; } #acts .btn:nth-child(n+3) { display: none; } #tools { left: 8px; right: 8px; top: auto; bottom: 8px; transform: none; flex-direction: row; overflow: auto; max-width: none; } #tools hr { width: 1px; height: 24px; margin: 8px 2px; } #undo { bottom: 68px; left: 8px; } #corner { bottom: 68px; right: 8px; } #mini { bottom: 122px; } #corner .btn:nth-child(-n+2), #corner .btn:last-child { display: none; } #side { bottom: 124px; } .bar { max-width: calc(100vw - 16px); overflow-x: auto; } #toasts { bottom: 124px; }
   .home main { padding: 20px 16px; } .home header { flex-wrap: wrap; } .home h1 { flex-basis: 100%; } .find { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition: none !important; } }
