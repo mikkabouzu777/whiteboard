@@ -39,7 +39,13 @@ export function refresh() {
   draw();
 }
 const empty = t => h("p.hint.empty", {}, t);
-const jumpTo = it => { goto(box(it), { max: Math.max(cam.z, .8), pad: 200 }); if (it.type !== "comment") A.select(it.id); };
+/** 一覧から選んだ物の所へ動く。スマホでは一覧が画面をふさぐので閉じ、枠は、なぞって読めるように選ばないでおく。 */
+const jumpTo = it => {
+  const small = innerWidth <= 700;
+  if (small) hide();
+  goto(box(it), { max: Math.max(cam.z, .8), pad: small ? 12 : 200 });
+  if (it.type !== "comment" && !(small && it.type === "frame")) A.select(it.id);
+};
 
 // ---- コメント ----
 const talk = c => Object.entries(c.msgs || {}).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.at - b.at);
