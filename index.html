@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja" data-site="wss://relay.primal.net wss://nos.lol wss://relay.snort.social wss://offchain.pub wss://purplerelay.com wss://relay.nostr.net">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' wss://relay.primal.net wss://nos.lol wss://relay.snort.social wss://offchain.pub wss://purplerelay.com wss://relay.nostr.net; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>ホワイトボード</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body class="board guest lobby" data-tool="select">
+<canvas id="main" aria-hidden="true"></canvas>
+<canvas id="over" tabindex="-1" role="application" aria-label="ボード"></canvas>
+<div id="edbox" hidden><textarea id="ed" aria-label="文字" spellcheck="false" autocomplete="off" rows="1"></textarea></div>
+<div id="cursors" aria-hidden="true"></div>
+
+<header id="top" class="panel">
+  <button id="home" class="btn icon" title="ボードの一覧" aria-label="ボードの一覧"></button>
+  <input id="title" maxlength="80" aria-label="ボードの名前" autocomplete="off" spellcheck="false">
+  <button id="menu" class="btn icon" title="メニュー" aria-label="メニュー"></button>
+</header>
+<div id="center"></div>
+<div id="right" class="panel">
+  <div id="people"></div>
+  <span id="acts"></span>
+  <button id="share" class="btn main">共有</button>
+</div>
+<nav id="tools" class="panel" aria-label="道具"></nav>
+<nav id="undo" class="panel" aria-label="元に戻す"></nav>
+<div id="bar" class="panel bar" role="toolbar" aria-label="選んだ部品" hidden></div>
+<aside id="side" class="panel" hidden></aside>
+<div id="corner" class="panel"></div>
+<canvas id="mini" class="panel" hidden aria-label="全体の地図"></canvas>
+<div id="show" class="panel" hidden></div>
+<div id="state" role="status" hidden></div>
+<div id="float" aria-hidden="true"></div>
+<div id="toasts"></div>
+<div id="lobby" role="status"></div>
+<input id="pick" type="file" accept="image/*" multiple hidden>
+<script type="module" src="./board.js"></script>
+</body>
+</html>
