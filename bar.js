@@ -5,7 +5,7 @@ import * as edit from "./edit.js";
 import { setTool, on, jump, openLink } from "./input.js";
 import { INK, KINDS, shapePath, STICKY, TINT } from "./shapes.js";
 import { FONT_NAMES } from "./text.js";
-import { sized, STATUS, textBox } from "./boxes.js";
+import { EDITABLE, sized, STATUS, textBox } from "./boxes.js";
 import { box, cross, fitAll, goto, onPaint, selBox, selected, store, toScreen, ui } from "./view.js";
 import { around, lineGeo, union } from "./route.js";
 import { clean } from "./store.js";
@@ -162,6 +162,8 @@ function build() {
   if (!list.length || store.readonly) return null;
   if (list.every(i => i.locked)) return [b("unlock", "固定を外す", () => A.lock(false))];
   const f = list[0], same = list.every(i => i.type === f.type), t = same ? f.type : "mix", out = [], sep = () => out.length && out.at(-1).tagName !== "HR" && out.push(h("hr"));
+  const finger = edit.byTouch(), one = list.length === 1;
+  if (finger && one && !ui.edit && (EDITABLE.has(t) && t !== "card" || t === "frame")) { out.push(h("button.btn.main", { onclick: () => edit.begin(f.id, { all: t === "frame" }) }, icon("pen"), t === "frame" ? "名前" : "文字")); sep(); }
   if (list.length > 1) {
     out.push(drops("alignl", "そろえる", () => [h("div.seg", {}, [["l", "alignl", "左"], ["c", "alignc", "左右の中央"], ["r", "alignr", "右"], ["t", "alignt", "上"], ["m", "alignm", "上下の中央"], ["b", "alignb", "下"]].map(([k, ic, n]) => opt(n, false, () => A.align(k), icon(ic)))), h("div.seg", {}, opt("横に等間隔", false, () => A.distribute("h"), icon("disth")), opt("縦に等間隔", false, () => A.distribute("v"), icon("distv")))]), b("grid", "きれいに並べる", A.tidy));
     list.every(i => i.g && i.g === f.g) ? out.push(b("group", "グループを解く", A.ungroup, { on: true })) : out.push(b("group", "グループにする（Ctrl+G）", A.group)); sep();
@@ -191,6 +193,7 @@ function build() {
   if (t === "image" || t === "mix") out.push(drops("shape", "濃さ", () => h("div.row", {}, h("span", {}, "濃さ"), h("input", { type: "range", min: 10, max: 100, value: (f.op ?? 1) * 100, "aria-label": "濃さ", oninput(e) { A.patch({ op: +e.target.value === 100 ? null : e.target.value / 100 }); } }))));
   if (t === "emoji") out.push(drops("smile", "スタンプを変える", () => emojis(ch => upd({ ch }))));
   if (list.some(styled)) { sep(); out.push(...letters(list.filter(styled))); }
+  if (finger && ui.edit) { sep(); out.push(h("button.btn.main", { onclick: () => edit.end() }, "完了")); return out; }
   sep();
   if (t === "sticky") out.push(b("tag", "タグ", tagPop));
   if (list.length === 1 && !["line", "pen", "frame"].includes(t)) out.push(drops("smile", "反応を付ける", () => emojis(ch => { A.react(store.get(f.id), ch); closePop(); })));
@@ -242,7 +245,7 @@ export async function bgDialog() {
 }
 export function syncBar() {
   const list = selected();
-  const s = list.length > 40 ? `${list.length}|${[...ui.sel].slice(0, 5)}|${list[0].type}` : JSON.stringify(list.map(({ x, y, w, h, z, text, cells, pts, cols, rows, votes, reacts, msgs, ...o }) => [o, rows?.length, cols?.length])) + ui.cell + (list.filter(i => i.text).length > 2);
+  const s = list.length > 40 ? `${list.length}|${[...ui.sel].slice(0, 5)}|${list[0].type}` : JSON.stringify(list.map(({ x, y, w, h, z, text, cells, pts, cols, rows, votes, reacts, msgs, ...o }) => [o, rows?.length, cols?.length])) + ui.cell + (edit.byTouch() ? `指${ui.edit || ""}` : "") + (list.filter(i => i.text).length > 2);
   if (s === sig) return;
   sig = s;
   const kids = build();
@@ -256,6 +259,8 @@ onPaint(() => {
   if (hide) return;
   const r = around(b0), a = toScreen(r.x, r.y), z = toScreen(r.x + r.w, r.y + r.h), w = bar.offsetWidth, t = bar.offsetHeight;
   const gap = ui.sel.size === 1 && b0.one && b0.one.type !== "line" ? 44 : 18, up = a.y - t - (b0.one?.type === "frame" ? 34 : gap);
-  let y = up; if (up < 64) y = z.y + gap + 6; if (y + t > innerHeight - 12) y = clamp(up, 64, innerHeight - t - 12);
-  bar.style.transform = `translate(${Math.round(clamp((a.x + z.x) / 2 - w / 2, 72, Math.max(72, innerWidth - w - 12)))}px,${Math.round(y)}px)`;
+  const phone = innerWidth <= 700, l = phone ? 8 : 72, low = phone ? 128 : 12, mid = (n, m) => Math.round(clamp(n - w / 2, l, Math.max(l, m - w - 8)));
+  if (phone && ui.edit && edit.byTouch()) { const v = edit.seen(); bar.style.transform = `translate(${mid(v.x + v.w / 2, innerWidth)}px,${Math.round(v.y + 8)}px)`; return; }  // キーボードの上に残る、画面のいちばん上
+  let y = up; if (up < 64) y = z.y + gap + 6; if (y + t > innerHeight - low) y = clamp(up, 64, innerHeight - t - low);
+  bar.style.transform = `translate(${mid((a.x + z.x) / 2, innerWidth)}px,${Math.round(y)}px)`;
 });

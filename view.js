@@ -26,7 +26,8 @@ export const selected = () => [...ui.sel].map(store?.get).filter(Boolean);
 
 function size() {
   dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight;
-  for (const c of [main, over]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  // 100vh は、スマホではアドレス欄の分だけ長い。絵が縦に伸びて、押した所とずれるので、見えている大きさに合わせる
+  for (const c of [main, over]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.width = `${W}px`; c.style.height = `${H}px`; }
   dirty();
 }
 addEventListener("resize", size);
@@ -41,7 +42,12 @@ export function zoomAt(sx, sy, k) { cancelAnimationFrame(fly); const p = toWorld
 export function goto(r, { pad = 80, max = 1.5, ms = 320, by = "me", full = false } = {}) {
   const inset = full ? { l: 0, t: 0, r: 0, b: 0 }   : W <= 700 ? { l: 0, t: 56, r: 0, b: 110 } : { l: 70, t: 56, r: document.body.classList.contains("sided") ? 332 : 0, b: 40 }, w = W - inset.l - inset.r, h = H - inset.t - inset.b;
   const z = clamp(Math.min((w - pad * 2) / (r.w || 1), (h - pad * 2) / (r.h || 1)), .02, max);
-  const to = { x: r.x + r.w / 2 - (inset.l + w / 2) / z, y: r.y + r.h / 2 - (inset.t + h / 2) / z, z }, a = { ...cam }, t0 = performance.now();
+  const to = { x: r.x + r.w / 2 - (inset.l + w / 2) / z, y: r.y + r.h / 2 - (inset.t + h / 2) / z, z };
+  glide(to, ms, by);
+}
+/** いまの見え方から to まで、なめらかに動かす。 */
+export function glide(to, ms = 320, by = "me") {
+  const a = { ...cam }, t0 = performance.now();
   cancelAnimationFrame(fly);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) ms = 0;
   if (!ms) return look(to.x, to.y, to.z, by);

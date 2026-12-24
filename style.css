@@ -75,6 +75,7 @@ select { cursor: pointer; }
 .pill { pointer-events: auto; background: #fff; box-shadow: var(--shade); border-radius: 24px; min-height: 48px; padding: 4px 10px 4px 16px; display: flex; align-items: center; gap: 12px; white-space: nowrap; } .pill small { color: var(--dim); } .pill.over .clock { color: var(--red); }
 .clock { font: 600 18px/1 "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
 .bar { position: fixed; left: 0; top: 0; display: flex; align-items: center; padding: 4px; gap: 1px; white-space: nowrap; } .bar hr { width: 1px; height: 22px; margin: 0 4px; }
+.bar .main { padding: 0 12px 0 9px; } .bar .main:last-child { padding: 0 14px; }
 .bar .size { background: none; min-width: 46px; padding: 0 8px; } .bar .size:hover { background: var(--fill); }
 .chip i { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); } .chip.ring i { background: none; box-shadow: inset 0 0 0 4px var(--c), inset 0 0 0 5px rgb(0 0 0 / .12), 0 0 0 1px rgb(0 0 0 / .12); }
 #state { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; border-radius: 12px; padding: 8px 10px 8px 16px; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); } #state span { padding-right: 6px; } #state .btn { color: var(--text); } #state .btn.main { color: #fff; }
@@ -142,6 +143,7 @@ dialog > form > textarea { background: var(--fill); border-radius: 12px; padding
 @media (max-width: 900px) { .pill small { display: none; } #center { top: 68px; } }
 @media (max-width: 700px) {
   #title { max-width: 82px; } #people .btn, #people > button:nth-child(n+3) { display: none; } #acts .btn:nth-child(n+3) { display: none; } #tools { left: 8px; right: 8px; top: auto; bottom: 8px; transform: none; flex-direction: row; overflow: auto; max-width: none; } #tools hr { width: 1px; height: 24px; margin: 8px 2px; } #undo { bottom: 68px; left: 8px; } #corner { bottom: 68px; right: 8px; } #mini { bottom: 122px; } #corner .btn:nth-child(-n+2), #corner .btn:last-child { display: none; } #side { bottom: 124px; } .bar { max-width: calc(100vw - 16px); overflow-x: auto; } #toasts { bottom: 124px; }
+  .writing :is(#top, #right, #center, #tools, #undo, #corner, #mini) { display: none; } .bar .btn { height: 40px; } .bar .btn.icon { width: 40px; }
   .home main { padding: 20px 16px; } .home header { flex-wrap: wrap; } .home h1 { flex-basis: 100%; } .find { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition: none !important; } }

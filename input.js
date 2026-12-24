@@ -377,9 +377,17 @@ function moveOne(e, it, click) {
 }
 
 // ---- 受け取る ----
+const LIVE = new Set(["pen", "marker", "eraser", "laser"]), SLOP = 10;  // 指は、押しただけでも数ピクセル動く
+/** 選んである部品を、指でもう一度押したか。押したら、その文字を書く。 */
+function again(e) {
+  if (e.pointerType !== "touch" || ui.tool !== "select" || store.readonly || ui.vote?.on || ui.frame || ui.sel.size !== 1) return null;
+  const p = at(e), it = hitAt(p);
+  return it && ui.sel.has(it.id) && !it.locked && writes(it) && !(it.link && badge(it, p)) && !(reactions(it).length && reactAt(it, p)) ? it.id : null;
+}
 cv.addEventListener("pointerdown", e => {
   if (!store) return;
-  edit.setTouch(e.pointerType === "touch");
+  const finger = e.pointerType === "touch", writing = finger && edit.editing();
+  edit.setTouch(finger);
   closePop();
   if (document.activeElement && document.activeElement !== document.body && document.activeElement.id !== "ed") document.activeElement.blur();
   e.preventDefault();
@@ -389,10 +397,11 @@ cv.addEventListener("pointerdown", e => {
     if (touches.size > 2) return;
   }
   if (g) return;
+  if (writing) { g = { id: e.pointerId, h: { move() {}, up: edit.end, cancel: edit.end } }; return; }  // 書いている間に外を押したら、書き終えるだけにする
   edit.end();
   panned = false; ui.hover = ui.dots = null;
   try { cv.setPointerCapture(e.pointerId); } catch { /* 離したあとに届いた */ }
-  g = { id: e.pointerId, sx: e.clientX, sy: e.clientY, h: null };
+  g = { id: e.pointerId, sx: e.clientX, sy: e.clientY, h: null, again: again(e), still: finger && !LIVE.has(ui.tool) };
   g.h = down(e);
   if (!g.h) g = null;
   else roll();
@@ -409,7 +418,10 @@ cv.addEventListener("pointermove", e => {
       on.free(); look(cam.x - (x - pin.x) / cam.z, cam.y - (y - pin.y) / cam.z, cam.z); zoomAt(x, y, d / (pin.d || 1)); pin = { d, x, y }; return;
     }
   }
-  if (g?.id === e.pointerId) { lastEvt = e; g.h.move(e); }
+  if (g?.id === e.pointerId) {
+    if (g.still && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < SLOP) return;
+    g.still = false; lastEvt = e; g.h.move(e);
+  }
   else if (!g) hoverAt(e);
   on.emit("cursor", at(e));
 });
@@ -417,11 +429,21 @@ const finish = (e, how) => {
   touches.delete(e.pointerId);
   if (touches.size < 2) pin = null;
   if (g?.id !== e.pointerId) return;
-  const h = g.h;
-  if (how === "up") h.up(e); else h.cancel?.();
+  const h = g.h, it = how === "up" && g.still && g.again && store.get(g.again);
+  if (how === "up" && !it) h.up(e); else h.cancel?.();
   g = null; lastEvt = null; dirty(2);
+  if (it) write(it, at(e));
 };
-cv.addEventListener("pointerup", e => finish(e, "up"));
+// 指を離したときの動きは touchend で行う。iPhone は、touchend の中で入力欄を選ばないとキーボードが出ない
+let late = null;
+const settle = () => { const f = late; late = null; f?.(); };
+cv.addEventListener("pointerup", e => {
+  if (e.pointerType !== "touch" || g?.id !== e.pointerId) return finish(e, "up");
+  late = () => finish(e, "up"); setTimeout(settle);
+});
+// ボードの上の指は、全部ここで受ける。ブラウザーの動き（勢いのあるスクロール、長押し、あとから出たボタンへの click）は起こさない
+cv.addEventListener("touchstart", e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+cv.addEventListener("touchend", e => { if (e.cancelable) e.preventDefault(); settle(); }, { passive: false });
 cv.addEventListener("pointercancel", e => finish(e, "cancel"));
 cv.addEventListener("pointerleave", () => { if (!g) { ui.hover = null; ui.ghost = null; dirty(2); on.emit("away"); } });
 function roll() {  // 画面の端まで引っぱったら、見る場所を動かす
@@ -449,15 +471,18 @@ function hoverAt(e) {
   if (hov !== ui.hover || dots !== ui.dots) { ui.hover = hov; ui.dots = dots; dirty(2); }
   cv.style.cursor = cur;
 }
+const writes = it => EDITABLE.has(it.type) || ["line", "frame", "table"].includes(it.type);
+function write(it, p) {
+  if (it.type === "card") on.card(it.id);
+  else if (it.type === "table") { const c = cellAt(it, p); if (c) edit.begin(it.id, { cell: c }); }
+  else if (writes(it)) edit.begin(it.id, { all: it.type === "frame" });
+}
 cv.addEventListener("dblclick", e => {
   if (ui.tool !== "select" || store.readonly || ui.vote?.on || ui.frame) return;
   const p = at(e), it = hitAt(p);
   if (!it) { const d = defaults("sticky"), id = A.add({ ...d, x: p.x - d.w / 2, y: p.y - d.h / 2 }); return edit.begin(id); }
-  if (it.type === "comment") return;
-  A.select(it.id);
-  if (it.type === "card") on.card(it.id);
-  else if (it.type === "table") { const c = cellAt(it, p); if (c) edit.begin(it.id, { cell: c }); }
-  else if (EDITABLE.has(it.type) || it.type === "line" || it.type === "frame") edit.begin(it.id, { all: it.type === "frame" });
+  if (it.type === "comment" || edit.byTouch()) return;  // 指は、again で受けている
+  A.select(it.id); write(it, p);
 });
 export function cellAt(it, p) {
   const q = local(it, p), t = tableGeo(it), r = t.rows.find(r => q.y >= r.y && q.y < r.y + r.h), c = t.cols.find(c => q.x >= c.x && q.x < c.x + c.w);
