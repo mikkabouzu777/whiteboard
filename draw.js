@@ -24,19 +24,19 @@ export function pic(src) {
   return p;
 }
 
-const shade = (() => {  // 付箋とカードの影。1枚だけ作って、伸ばして使う
-  let c = null;
-  return () => {
-    if (c) return c;
-    c = document.createElement("canvas"); c.width = c.height = 200;
+const shade = (() => {  // 付箋とカードの影。角の丸みごとに1枚だけ作って、伸ばして使う
+  const made = {};
+  return r => {
+    if (made[r]) return made[r];
+    const c = made[r] = document.createElement("canvas"), box = () => { x.beginPath(); x.roundRect(30, 30, 140, 140, r); x.fill(); }; c.width = c.height = 200;
     const x = c.getContext("2d");
-    x.shadowColor = "rgba(0,0,0,.30)"; x.shadowBlur = 16; x.shadowOffsetY = 7; x.fillStyle = "#000"; x.fillRect(30, 30, 140, 140);
-    x.shadowColor = "transparent"; x.globalCompositeOperation = "destination-out"; x.fillRect(30, 30, 140, 140);
+    x.shadowColor = "rgba(0,0,0,.30)"; x.shadowBlur = 16; x.shadowOffsetY = 7; x.fillStyle = "#000"; box();
+    x.shadowColor = "transparent"; x.globalCompositeOperation = "destination-out"; box();
     return c;
   };
 })();
-function shadow(ctx, w, h) {
-  const m = Math.min(30, Math.min(w, h) * .2), s = shade();
+function shadow(ctx, w, h, r = 0) {
+  const m = Math.min(30, Math.min(w, h) * .2), s = shade(r);
   // 9つに分けて置く。角の形が、部品の縦横の比で崩れない
   const a = [0, 45, 155, 200], X = [-m, m / 2, w - m / 2, w + m], Y = [-m, m / 2, h - m / 2, h + m];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== 1 || j !== 1) ctx.drawImage(s, a[i], a[j], a[i + 1] - a[i], a[j + 1] - a[j], X[i], Y[j], X[i + 1] - X[i], Y[j + 1] - Y[j]);
@@ -223,7 +223,7 @@ function drawLine(ctx, it, env, editing) {
 }
 function drawCard(ctx, it, zoom, editing) {
   const { w, h } = it, g = cardGeo(it), [name, color] = STATUS[it.st || "todo"];
-  if (zoom * w > 24) shadow(ctx, w, h);
+  if (zoom * w > 24) shadow(ctx, w, h, 14);
   ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 10); ctx.fill();
   ctx.save(); ctx.clip(); ctx.fillStyle = it.color || "#007AFF"; ctx.fillRect(0, 0, 5, h); ctx.restore();
   ctx.strokeStyle = "#E5E5EA"; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 10); ctx.stroke();
