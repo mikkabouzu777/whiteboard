@@ -1,13 +1,13 @@
 // 画面。どこを見ているかを持ち、部品の面と、選んだ印などの面を別々に描く。
 import { $, clamp } from "./util.js";
-import { drawItem, pinBox, reactions, VOTABLE, whenPic } from "./draw.js";
+import { drawItem, hasWhy, pinBox, reactions, VOTABLE, whenPic, whyBox } from "./draw.js";
 import { around, lineGeo, nearLine, sides, spin, union } from "./route.js";
 export { union };
 import { shapePath } from "./shapes.js";
 import { textBox } from "./boxes.js";
 
 export const cam = { x: -innerWidth / 2, y: -innerHeight / 2, z: 1 };
-export const ui = { sel: new Set(), tool: "select", edit: null, cell: null, guides: [], box: null, ghost: null, peers: new Map(), lasers: new Map(), hover: null, dots: null, frame: null, showDone: false, vote: null, uid: "", drag: null, over: null };
+export const ui = { sel: new Set(), tool: "select", edit: null, cell: null, guides: [], box: null, ghost: null, peers: new Map(), lasers: new Map(), hover: null, dots: null, frame: null, showDone: false, vote: null, uid: "", drag: null, over: null, why: null };
 export let store;
 const main = $("#main"), over = $("#over"), mctx = main.getContext("2d"), octx = over.getContext("2d");
 let dpr = 1, W = 0, H = 0, need = 0, hooks = [];
@@ -94,6 +94,16 @@ export function hitAt(p, ok = () => true) {
   for (let i = s.length - 1; i >= 0; i--) if (ok(s[i]) && hits(s[i], p)) return s[i];
   return null;
 }
+/** 「経緯」の札が、そこに見えている部品。tol は、札のまわりの余り。 */
+export function whyAt(p, tol = 0) {
+  const s = store.sorted;
+  for (let i = s.length - 1; i >= 0; i--) {
+    const it = s[i];
+    if (hasWhy(it, cam.z)) { const b = whyBox(it, cam.z), q = local(it, p); if (q.x >= b.x - tol && q.x <= b.x + b.w + tol && q.y >= b.y - tol / 3 && q.y <= b.y + b.h + tol) return it; }
+    if (it.type !== "frame" && hits(it, p, 0)) return null;
+  }
+  return null;
+}
 export const frameAt = p => { const s = store.sorted; for (let i = s.length - 1; i >= 0; i--) if (s[i].type === "frame") { const q = local(s[i], p); if (q.x >= 0 && q.y >= 0 && q.x <= s[i].w && q.y <= s[i].h) return s[i]; } return null; };
 export function reactAt(it, p) { const q = local(it, p); return reactions(it).find(r => q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h); }
 
@@ -159,7 +169,7 @@ function paintMain() {
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
   grid(c);
   c.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z);
-  const v = viewBox(), env = { zoom: cam.z, get: store.get, edit: ui.edit, cell: ui.cell, vote: ui.vote, uid: ui.uid, showDone: ui.showDone, sel: ui.sel, bg };
+  const v = viewBox(), env = { zoom: cam.z, get: store.get, edit: ui.edit, cell: ui.cell, vote: ui.vote, uid: ui.uid, showDone: ui.showDone, sel: ui.sel, why: ui.why, bg };
   for (const it of store.sorted) {
     const b = box(it), m = it.type === "mind" ? 500 : 40 / cam.z;
     if (b.x > v.x + v.w + m || b.y > v.y + v.h + m || b.x + b.w < v.x - m || b.y + b.h < v.y - m) continue;

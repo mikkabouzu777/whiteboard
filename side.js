@@ -96,12 +96,12 @@ function search() {
   const q = h("input", { type: "search", placeholder: "ボードの中の言葉", "aria-label": "探す言葉", value: search.q || "", oninput: () => run(), onkeydown(e) { if (e.key === "Enter" && !e.isComposing) { const l = found(); if (l.length) { search.n = ((search.n ?? -1) + (e.shiftKey ? -1 : 1) + l.length) % l.length; jumpTo(l[search.n]); q.focus(); } } if (e.key === "Escape") hide(); } });
   const out = h("div");
   const norm = s => s.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
-  const found = () => { const w = norm(q.value.trim()); return w ? store.sorted.filter(i => norm(`${label(i)} ${(i.tags || []).join(" ")}`).includes(w)) : []; };
+  const found = () => { const w = norm(q.value.trim()); return w ? store.sorted.filter(i => norm(`${label(i)} ${(i.tags || []).join(" ")} ${i.why || ""}`).includes(w)) : []; };
   const run = search.run = () => {
     if (search.q !== q.value) search.n = null;
     search.q = q.value;
     const l = found();
-    out.replaceChildren(!q.value.trim() ? empty("付箋・図形・カード・表・コメントの文字から探します。") : l.length ? h("ul.rows", {}, l.slice(0, 200).map(i => h("li", {}, h("button", { onclick: () => jumpTo(i) }, h("i.chip", { vars: { "--c": i.color || i.fill || "#D1D1D6" } }), h("span.two", {}, label(i)))))) : empty("見つかりませんでした。"));
+    out.replaceChildren(!q.value.trim() ? empty("付箋・図形・カード・表・コメントの文字と、経緯から探します。") : l.length ? h("ul.rows", {}, l.slice(0, 200).map(i => h("li", {}, h("button", { onclick: () => jumpTo(i) }, h("i.chip", { vars: { "--c": i.color || i.fill || "#D1D1D6" } }), h("span.two", {}, label(i)))))) : empty("見つかりませんでした。"));
   };
   run();
   return [h("div.group", {}, q), out];

@@ -54,11 +54,11 @@ async function toPDF(byFrame) {
 function toCSV() {
   const kind = { sticky: "付箋", shape: "図形", text: "文字", card: "カード", mind: "マインドマップ", table: "表" }, where = new Map();
   for (const f of frames()) for (const id of contents(f)) where.set(id, f.title || "枠");
-  const rows = [["種類", "文字", "枠", "色", "タグ", "票", "状態", "担当", "期限", "書いた人", "リンク"]];
+  const rows = [["種類", "文字", "枠", "色", "タグ", "票", "状態", "担当", "期限", "書いた人", "リンク", "経緯"]];
   for (const i of [...store.sorted].sort((a, b) => a.y - b.y || a.x - b.x)) {
     if (!kind[i.type]) continue;
     const texts = i.type === "table" ? tableGeo(i).rows.map(r => i.cols.map(c => i.cells?.[`${r.i}:${c.i}`] || "").join(" | ")) : [i.type === "card" ? [i.text, i.desc].filter(Boolean).join("\n") : i.text];
-    for (const t of texts) if (t?.trim()) rows.push([kind[i.type], t, where.get(i.id) || "", i.color || i.fill || "", (i.tags || []).join(" "), ui.vote ? votesOf(i, ui.vote.id) || "" : "", i.type === "card" ? STATUS[i.st || "todo"][0] : "", i.who || "", i.due || "", i.by || "", i.link || ""]);
+    for (const t of texts) if (t?.trim()) rows.push([kind[i.type], t, where.get(i.id) || "", i.color || i.fill || "", (i.tags || []).join(" "), ui.vote ? votesOf(i, ui.vote.id) || "" : "", i.type === "card" ? STATUS[i.st || "todo"][0] : "", i.who || "", i.due || "", i.by || "", i.link || "", i.why || ""]);
   }
   // 表計算ソフトが式として動かさないように、= などで始まる文字の前に印を付ける
   const cell = v => { v = String(v); if (/^[=+\-@\t]/.test(v)) v = `'${v}`; return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; };

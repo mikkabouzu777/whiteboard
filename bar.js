@@ -196,6 +196,7 @@ function build() {
   if (finger && ui.edit) { sep(); out.push(h("button.btn.main", { onclick: () => edit.end() }, "完了")); return out; }
   sep();
   if (t === "sticky") out.push(b("tag", "タグ", tagPop));
+  if (t === "sticky" && one) out.push(b("why", f.why ? "経緯を開く" : "経緯を書く", () => on.why(f.id, !f.why)));
   if (list.length === 1 && !["line", "pen", "frame"].includes(t)) out.push(drops("smile", "反応を付ける", () => emojis(ch => { A.react(store.get(f.id), ch); closePop(); })));
   if (on.role() === "owner" && list.filter(i => (i.text || "").trim() && ["sticky", "card", "shape", "text"].includes(i.type)).length > 2) out.push(b("ai", "AIで整理する", () => on.side("ai")));
   const m = b("dots", "ほかの操作", () => pop("more", m, () => menu(itemMenu())));
@@ -223,6 +224,7 @@ export function itemMenu() {
     list.length > 1 && (list.every(i => i.g && i.g === list[0].g) ? ["group", "グループを解く", A.ungroup, "Ctrl+Shift+G"] : ["group", "グループにする", A.group, "Ctrl+G"]),
     ["frame", "枠で囲む", A.frameAround], [lk ? "unlock" : "lock", lk ? "固定を外す" : "固定する", () => A.lock(!lk), "Ctrl+Shift+L"],
     one && !["line", "pen", "comment"].includes(one.type) && ["link", one.link ? "リンクを変える" : "リンクを付ける", linkDialog, "Ctrl+K"],
+    one && !["line", "pen", "comment", "frame"].includes(one.type) && ["why", one.why ? "経緯を開く" : "経緯を書く", () => on.why(one.id, !one.why)],
     ["pen", "見た目をコピー", A.copyLook, "Ctrl+Alt+C"], ["", "見た目を貼り付け", A.pasteLook, "Ctrl+Alt+V"], conv && "-",
     ...(conv ? [["sticky", "付箋にする", () => A.convert("sticky")], ["shape", "図形にする", () => A.convert("shape")], ["card", "カードにする", () => A.convert("card")], ["text", "文字だけにする", () => A.convert("text")]] : []), "-",
     ["export", "書き出す", () => on.export()], ["trash", "消す", () => A.remove(), "Delete", true]];

@@ -82,6 +82,7 @@ const P = {
   fit: '<path d="M3.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2M13 3.5h2A1.5 1.5 0 0 1 16.5 5v2M16.5 13v2a1.5 1.5 0 0 1-1.5 1.5h-2M7 16.5H5A1.5 1.5 0 0 1 3.5 15v-2"/>',
   minus: '<path d="M4.5 10h11"/>', tag: '<path d="M3.5 4.5v5.2l7 6.8 6-6-7-6.8H4.5a1 1 0 0 0-1 1zM7 7v.1"/>',
   laser: '<circle cx="10" cy="10" r="2.5"/><path d="M10 3v2.5M10 14.5V17M3 10h2.5M14.5 10H17M5 5l1.7 1.7M13.3 13.3 15 15M15 5l-1.7 1.7M6.7 13.3 5 15"/>',
+  why: '<path d="M4 4.5h12M4 8h12"/><path d="M6.5 11.5h7l-3.5 4z" fill="currentColor"/>',
   swap: '<path d="M4 7h11M12 4l3 3-3 3M16 13H5M8 10l-3 3 3 3"/>', front: '<rect x="7" y="7" width="9.5" height="9.5" rx="1.8" fill="currentColor"/><path d="M4 12.5A1 1 0 0 1 3.5 12V5A1.5 1.5 0 0 1 5 3.5h7"/>',
 };
 export function icon(name) {
@@ -123,17 +124,21 @@ export function pop(key, anchor, build, { side = "bottom", cls = "", onclose } =
   const el = h(`div.pop${cls && "." + cls}`, { role: "dialog" });
   el.append(...[build()].flat(9).filter(x => x != null && x !== false));
   document.body.append(el);
-  const a = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
+  place(el, anchor instanceof Element ? anchor.getBoundingClientRect() : anchor, side);
+  open = { key, el, anchor: anchor instanceof Element ? anchor : null, build, onclose, side };
+  open.anchor?.setAttribute("aria-expanded", "true");
+  el.querySelector("[data-focus]")?.focus();
+  return el;
+}
+/** 開いている面を、動いた相手のそばへ置き直す。 */
+export const movePop = (key, a) => { if (open?.key === key) place(open.el, a, open.side); };
+function place(el, a, side) {
   const w = el.offsetWidth, t = el.offsetHeight, g = 10;
   let x = side === "right" ? a.right + g : side === "end" ? a.right - w : a.left + (a.width || 0) / 2 - w / 2;
   let y = side === "right" ? a.top + (a.height || 0) / 2 - t / 2 : a.bottom + g;
   if (side !== "right" && y + t > innerHeight - 8 && a.top - g - t > 8) y = a.top - g - t;
   el.style.left = `${clamp(x, 8, Math.max(8, innerWidth - w - 8))}px`;
   el.style.top = `${clamp(y, 8, Math.max(8, innerHeight - t - 8))}px`;
-  open = { key, el, anchor: anchor instanceof Element ? anchor : null, build, onclose };
-  open.anchor?.setAttribute("aria-expanded", "true");
-  el.querySelector("[data-focus]")?.focus();
-  return el;
 }
 addEventListener("pointerdown", e => {
   if (open && !open.el.contains(e.target) && !open.anchor?.contains(e.target)) closePop();

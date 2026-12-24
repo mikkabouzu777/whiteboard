@@ -91,6 +91,9 @@ export const reactions = it => {
   for (const k in it.reacts || {}) { const e = k.slice(0, k.lastIndexOf(":")); (n.get(e) || n.set(e, []).get(e)).push(k.slice(k.lastIndexOf(":") + 1)); }
   return [...n].map(([ch, who], i) => ({ ch, who, x: 6 + i * 48, y: it.h - 10, w: 44, h: 24 }));
 };
+/** 「経緯」の札。下の縁にまたがって出す。小さく見ているときは、読める大きさに近づける。 */
+export const whyBox = (it, zoom) => { const k = 1 / Math.max(zoom, .7), w = 56 * k, h = 22 * k; return { x: Math.max((it.w - w) / 2, it.w - w - 14), y: it.h - h / 2, w, h, k }; };
+export const hasWhy = (it, zoom) => !!it.why && !!it.w && it.w * zoom >= 44;
 export const votesOf = (it, sid, uid) => { let n = 0; for (const k in it.votes || {}) { const [s, u] = k.split(":"); if (s === sid && (!uid || u === uid)) n += it.votes[k]; } return n; };
 export const VOTABLE = new Set(["sticky", "shape", "card", "image", "text", "mind"]);
 
@@ -185,6 +188,13 @@ export function drawItem(ctx, it, env) {
     ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 12); ctx.fill(); ctx.stroke();
     ctx.font = `14px "Segoe UI Emoji","Apple Color Emoji",sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#1D1D1F"; ctx.fillText(r.ch, r.x + 14, r.y + 13);
     ctx.font = `600 12px ${FONTS.g}`; ctx.fillText(r.who.length, r.x + 32, r.y + 12.5);
+  }
+  if (!env.plain && hasWhy(it, zoom)) {
+    const b = whyBox(it, zoom), k = b.k, on = env.why === it.id, x = b.x + b.w - 14 * k, y = b.y + b.h / 2;
+    ctx.fillStyle = on ? "#1D1D1F" : "#FFFFFF"; ctx.strokeStyle = on ? "#1D1D1F" : "#AEAEB2"; ctx.lineWidth = k; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, b.h / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = on ? "#FFFFFF" : "#1D1D1F"; ctx.font = `600 ${12 * k}px ${FONTS.g}`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("経緯", b.x + 11 * k, y + .5 * k);
+    ctx.beginPath(); const s = on ? -1 : 1; ctx.moveTo(x - 4 * k, y - 2 * k * s); ctx.lineTo(x + 4 * k, y - 2 * k * s); ctx.lineTo(x, y + 3 * k * s); ctx.closePath(); ctx.fill();
   }
   if (env.vote && VOTABLE.has(it.type)) {
     const n = votesOf(it, env.vote.id, env.vote.on ? env.uid : null);

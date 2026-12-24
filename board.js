@@ -7,6 +7,7 @@ import * as edit from "./edit.js";
 import { on, setTool } from "./input.js";
 import * as bar from "./bar.js";
 import * as side from "./side.js";
+import { justShut, openWhy, syncWhy } from "./why.js";
 import * as meet from "./meet.js";
 import { exportDialog, thumb } from "./export.js";
 import { TEMPLATES } from "./templates.js";
@@ -18,7 +19,7 @@ V.setStore(live);
 on.menu = (x, y) => pop("ctx", { left: x, top: y, right: x, bottom: y - 8, width: 0 }, () => menu(bar.itemMenu()), { cls: "ctx" });
 on.tool = t => { bar.markTool(t); };
 on.side = k => k === null ? side.hide() : side.show(k);
-on.thread = side.openThread; on.newComment = side.newComment; on.card = side.cardDialog; on.crop = side.cropDialog; on.help = help;
+on.thread = side.openThread; on.newComment = side.newComment; on.card = side.cardDialog; on.crop = side.cropDialog; on.help = help; on.why = openWhy; on.whyShut = justShut;
 on.export = () => exportDialog(meet.role === "owner");
 edit.hooks.changed = (what, who) => {
   if (what === "locked") return toast("固定した部品です。右クリックから固定を外すと書けます。");
@@ -37,7 +38,7 @@ function changed(info) {
     const t = live.meta.title || "";
     if (t !== titled) { titled = t; document.title = t || "ホワイトボード"; if (document.activeElement !== $("#title")) $("#title").value = t; width(); }
   }
-  soon ||= setTimeout(() => { soon = 0; side.refresh(); mini(); }, 200);
+  soon ||= setTimeout(() => { soon = 0; side.refresh(); syncWhy(); mini(); }, 200);
   drawn = 0;
 }
 live.watch.add(changed);
@@ -89,7 +90,7 @@ function help() {
     matchMedia("(pointer: coarse)").matches && k("指で", ["押す", "選ぶ"], ["もう一度押す", "文字を書く"], ["外を押す", "書き終える"], ["1本でなぞる", "見る場所を動かす"], ["選んでからなぞる", "部品を動かす"], ["2本で広げる", "拡大・縮小"]),
     k("見る", ["ホイール", "拡大・縮小"], ["右ドラッグ", "動かす"], ["Space ドラッグ", "動かす"], ["Shift 1", "全体を見る"], ["Shift 2", "選んだ所を見る"], ["Ctrl 0", "100% にする"]),
     k("道具", ["V", "選ぶ"], ["N", "付箋"], ["T", "文字"], ["S", "図形"], ["L", "線"], ["P", "ペン"], ["M", "蛍光ペン"], ["E", "消しゴム"], ["F", "枠"], ["C", "コメント"], ["D", "カード"], ["K", "指し棒"]),
-    k("書く", ["ダブルクリック", "付箋を置く・文字を直す"], ["Tab", "隣に続きを作る"], ["Enter", "枝を足す（マインドマップ）"], ["Esc", "書き終える"]),
+    k("書く", ["ダブルクリック", "付箋を置く・文字を直す"], ["Tab", "隣に続きを作る"], ["「経緯」を押す", "なぜそうなったかを開く"], ["Enter", "枝を足す（マインドマップ）"], ["Esc", "書き終える"]),
     k("直す", ["Ctrl Z", "元に戻す"], ["Ctrl D", "複製"], ["Alt ドラッグ", "複製して動かす"], ["Ctrl G", "グループにする"], ["Ctrl K", "リンクを付ける"], ["]", "1つ手前へ"], ["[", "1つ奥へ"], ["Ctrl F", "探す"], ["Delete", "消す"])), [["閉じる", null, "main"]], "wide");
 }
 
