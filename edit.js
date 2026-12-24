@@ -96,7 +96,8 @@ export function begin(id, { cell = null, all = false } = {}) {
   aim();
   hooks.changed("begin");
 }
-export function end() {
+/** stay を渡すと、書く前の見え方へ戻さない（指で拡大を始めたとき）。 */
+export function end({ stay } = {}) {
   const id = ui.edit;
   if (!id) return;
   const it = store.get(id);
@@ -105,7 +106,8 @@ export function end() {
   store.commit();
   ed.blur(); wrap.hidden = true;
   document.body.classList.remove("writing");
-  if (back) { left = { cam: back, t: performance.now() }; back = null; glide(left.cam, 240); }
+  if (back && stay !== true) { left = { cam: back, t: performance.now() }; glide(left.cam, 240); }
+  back = null;
   dirty(); hooks.changed("end");
 }
 /** 1つだけ選んでいるときは、見えない入力欄を置いておく。すぐ打ち始められ、日本語入力の1文字目も落ちない。 */

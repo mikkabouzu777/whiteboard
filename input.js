@@ -7,12 +7,11 @@ import { reactions, VOTABLE } from "./draw.js";
 import { lineGeo, mid, sides, spin } from "./route.js";
 import { rootOf } from "./mind.js";
 import { loosen } from "./store.js";
-import { box, cam, CONNECT, connectDots, cross, dirty, fitAll, goto, handleAt, handles, hitAt, frameAt, hits, holds, local, look, selBox, selected, store, toScreen, toWorld, ui, union, viewBox, zoomAt } from "./view.js";
+import { box, cam, CONNECT, connectDots, cross, dirty, fitAll, goto, halt, handleAt, handles, hitAt, frameAt, hits, holds, local, look, selBox, selected, store, toScreen, toWorld, ui, union, viewBox, zoomAt } from "./view.js";
 
 const cv = $("#over");
 export const on = { menu() {}, thread() {}, card() {}, tool() {}, emit() {}, present() {}, side() {}, help() {}, newComment() {}, free() {} };
 let g = null, space = false, panned = false, lastEvt = null;
-const touches = new Map();
 const MIN = 8;
 
 export function setTool(t, opt = {}) {
@@ -30,7 +29,10 @@ const pan = (e, click) => {
   let moved = false;
   document.body.classList.add("panning");
   return {
-    move(e) { if (!moved && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 4) return; moved = panned = true; on.free(); look(s.cx - (e.clientX - s.x) / cam.z, s.cy - (e.clientY - s.y) / cam.z, cam.z); },
+    move(e) {
+      if (!moved) { if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 4) return; halt(); if (cam.x !== s.cx || cam.y !== s.cy) Object.assign(s, { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }); }
+      moved = panned = true; on.free(); look(s.cx - (e.clientX - s.x) / cam.z, s.cy - (e.clientY - s.y) / cam.z, cam.z);
+    },
     up(e) { document.body.classList.remove("panning"); if (!moved) click?.(e); }, cancel() { document.body.classList.remove("panning"); },
   };
 };
@@ -334,12 +336,17 @@ function down(e) {
     case "sticky": case "shape": case "text": case "frame": case "card": case "emoji": return putNew(e);
   }
   const hit = hitAt(p);
-  if (hit?.type === "comment") return ui.sel.clear(), A.picked(), moveOne(e, hit, () => on.thread(hit.id));
+  if (hit?.type === "comment") {
+    const open = () => on.thread(hit.id);
+    ui.sel.clear(); A.picked();
+    return finger ? slow(moveOne(e, hit, open), pan(e, open)) : moveOne(e, hit, open);
+  }
   if (ui.vote?.on) return pan(e, ev => { if (hit && VOTABLE.has(hit.type)) A.vote(hit, ev.shiftKey || ev.altKey ? -1 : 1); });
   const dot = connectDots().find(d => Math.hypot(d.x - S.x, d.y - S.y) < 13);
   if (dot) { const id = [...ui.sel][0]; return newLine(e, { id, side: dot.side }, { from: id, side: dot.side }); }
   const k = handleAt(S.x, S.y, finger ? 18 : 9);
-  if (k) {
+  // 小さく見えている部品は、どこを押しても角に近い。指で中を押したら、大きさを変えずに動かす
+  if (k && !(finger && hit && ui.sel.has(hit.id) && hit.type !== "frame" && Math.min(hit.w, hit.h) * cam.z < 90)) {
     if (k.k === "rot") return rotate();
     if (k.dot) { store.begin(); return pullLine(e, [...ui.sel][0], k.k); }
     return resize(e, k);
@@ -350,18 +357,25 @@ function down(e) {
     if (r) return pan(e, () => A.react(hit, r.ch));
     const was = ui.sel.has(hit.id), ids = A.mates(hit);
     if (e.shiftKey) { for (const id of ids) was ? ui.sel.delete(id) : ui.sel.add(id); A.picked(); if (was) return { move() {}, up() {}, cancel() {} }; }
+    else if (!was && finger) return pan(e, () => A.select(ids));  // 指では、選んである物だけが動く。ほかは、なぞると見る場所が動く
     else if (!was) A.select(ids);
     if (hit.locked) return (finger ? pan : marquee)(e, () => A.select(hit.id));
     const click = () => { if (was && !e.shiftKey && ui.sel.size > 1) A.select(ids.length > 1 && ui.sel.size === ids.length ? hit.id : ids); };
     return hit.type === "mind" && hit.up && ui.sel.size === 1 ? moveBranch(e, hit, click) : moveItems(e, click);
   }
-  if (ui.sel.size > 1) { const b = selBox(); if (b && p.x > b.x && p.y > b.y && p.x < b.x + b.w && p.y < b.y + b.h && !e.shiftKey) return moveItems(e, () => A.select([])); }
-  const blank = () => { const f = !e.shiftKey && frameAt(p); A.select(f && !f.locked ? [f.id] : []); };
+  if (ui.sel.size > 1 && !finger) { const b = selBox(); if (b && p.x > b.x && p.y > b.y && p.x < b.x + b.w && p.y < b.y + b.h && !e.shiftKey) return moveItems(e, () => A.select([])); }
+  // 枠の中は画面いっぱいのことが多い。指では、枠の名前か縁を押したときだけ選ぶ
+  const blank = () => { const f = !e.shiftKey && !finger && frameAt(p); A.select(f && !f.locked ? [f.id] : []); };
   return finger ? pan(e, blank) : marquee(e, blank);
 }
 function reactAt(it, p) { const q = local(it, p); return reactions(it).find(r => q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h); }
 const badge = (it, p) => { const q = local(it, p), s = 20 / Math.max(cam.z, .5); return Math.hypot(q.x - it.w + s * .1, q.y - s * .1) < s * .7; };
 export const openLink = url => { if (/^https?:\/\//.test(url)) window.open(url, "_blank", "noopener,noreferrer"); };
+/** 押したまま少し待ってから動かしたら held、すぐ動かしたら quick。 */
+function slow(held, quick) {
+  const t = performance.now(); let h = null;
+  return { move(e) { h ||= performance.now() - t > 350 ? held : quick; if (h === held) document.body.classList.remove("panning"); h.move(e); }, up(e) { (h || quick).up(e); }, cancel() { quick.cancel(); held.cancel(); } };
+}
 function moveOne(e, it, click) {
   const p0 = at(e); let on = false;
   const b = box(it), o = { x: b.px, y: b.py };
@@ -375,6 +389,32 @@ function moveOne(e, it, click) {
     }, cancel() { if (on) { store.abort(); } },
   };
 }
+
+// ---- 2本の指 ----
+// 触れている指の一覧（e.touches）から、毎回、真ん中と開きを出す。道具や帯の上に乗った指も入り、離れた指が残ることもない
+let pin = null;
+function grip(list) {
+  const t = [...list], x = t.reduce((s, p) => s + p.clientX, 0) / t.length, y = t.reduce((s, p) => s + p.clientY, 0) / t.length;
+  return { x, y, d: t.reduce((s, p) => s + Math.hypot(p.clientX - x, p.clientY - y), 0) / t.length };
+}
+const own = t => t.target.closest?.("dialog, .pop, #side");  // 自分で中身を送る所
+addEventListener("touchstart", e => {
+  if (!store || e.touches.length < 2 || !pin && [...e.touches].some(own)) return;
+  if (e.cancelable) e.preventDefault();
+  if (!pin) {
+    edit.end({ stay: true }); g?.h?.cancel?.(); g = null; halt(); dirty(2);
+    if (scrollX || scrollY) scrollTo(0, 0);  // iPhone は、キーボードを閉じたあと画面がずれたまま残ることがある
+  }
+  pin = grip(e.touches);
+}, { passive: false, capture: true });
+addEventListener("touchmove", e => {
+  if (!pin) return;
+  if (e.cancelable) e.preventDefault();
+  const n = grip(e.touches), p = toWorld(pin.x, pin.y), z = clamp(cam.z * (pin.d && n.d ? n.d / pin.d : 1), .02, 8);
+  on.free(); look(p.x - n.x / z, p.y - n.y / z, z); pin = n;  // 指の真ん中にあった場所を、いまの真ん中へ
+}, { passive: false, capture: true });
+for (const k of ["touchend", "touchcancel"]) addEventListener(k, e => { if (pin) pin = e.touches.length ? grip(e.touches) : null; }, { capture: true });
+addEventListener("gesturestart", e => e.preventDefault(), { passive: false });  // iPhone の、ページごとの拡大
 
 // ---- 受け取る ----
 const LIVE = new Set(["pen", "marker", "eraser", "laser"]), SLOP = 10;  // 指は、押しただけでも数ピクセル動く
@@ -391,12 +431,7 @@ cv.addEventListener("pointerdown", e => {
   closePop();
   if (document.activeElement && document.activeElement !== document.body && document.activeElement.id !== "ed") document.activeElement.blur();
   e.preventDefault();
-  if (e.pointerType === "touch") {
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2) { g?.h?.cancel?.(); g = null; pinch(); return; }
-    if (touches.size > 2) return;
-  }
-  if (g) return;
+  if (g || pin && finger) return;
   if (writing) { g = { id: e.pointerId, h: { move() {}, up: edit.end, cancel: edit.end } }; return; }  // 書いている間に外を押したら、書き終えるだけにする
   edit.end();
   panned = false; ui.hover = ui.dots = null;
@@ -407,17 +442,9 @@ cv.addEventListener("pointerdown", e => {
   else roll();
   dirty(2);
 });
-let pin = null;
-function pinch() { const [a, b] = [...touches.values()]; pin = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
 cv.addEventListener("pointermove", e => {
   A.pointer.x = e.clientX; A.pointer.y = e.clientY;
-  if (touches.has(e.pointerId)) {
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pin && touches.size === 2) {
-      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-      on.free(); look(cam.x - (x - pin.x) / cam.z, cam.y - (y - pin.y) / cam.z, cam.z); zoomAt(x, y, d / (pin.d || 1)); pin = { d, x, y }; return;
-    }
-  }
+  if (pin && e.pointerType === "touch") return;
   if (g?.id === e.pointerId) {
     if (g.still && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < SLOP) return;
     g.still = false; lastEvt = e; g.h.move(e);
@@ -426,8 +453,6 @@ cv.addEventListener("pointermove", e => {
   on.emit("cursor", at(e));
 });
 const finish = (e, how) => {
-  touches.delete(e.pointerId);
-  if (touches.size < 2) pin = null;
   if (g?.id !== e.pointerId) return;
   const h = g.h, it = how === "up" && g.still && g.again && store.get(g.again);
   if (how === "up" && !it) h.up(e); else h.cancel?.();

@@ -42,7 +42,7 @@ select { cursor: pointer; }
 .num { width: 64px; background: var(--fill); border-radius: 8px; padding: 6px 8px; text-align: right; font-style: normal; }
 
 /* ボードの面 */
-.board { overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+.board { touch-action: pan-x pan-y; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
 #main, #over { position: fixed; inset: 0; width: 100vw; height: 100vh; }
 #over { touch-action: none; outline: 0; }
 .board[data-tool=text] #over { cursor: text; } .board:is([data-tool=shape], [data-tool=line], [data-tool=pen], [data-tool=marker], [data-tool=frame], [data-tool=mind], [data-tool=card], [data-tool=comment]) #over { cursor: crosshair !important; }

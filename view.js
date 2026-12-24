@@ -38,6 +38,8 @@ whenPic(() => dirty(1));
 let fly = 0;
 export const onMove = [];
 export function look(x, y, z, by = "me") { if (![x, y, z].every(Number.isFinite)) return; cam.x = x; cam.y = y; cam.z = clamp(z, .02, 8); dirty(); for (const f of onMove) f(by); }
+/** なめらかに動いている途中なら、そこで止める。指の動きと取り合いになると、行き先がずれる。 */
+export const halt = () => cancelAnimationFrame(fly);
 export function zoomAt(sx, sy, k) { cancelAnimationFrame(fly); const p = toWorld(sx, sy), z = clamp(cam.z * k, .02, 8); look(p.x - sx / z, p.y - sy / z, z); }
 export function goto(r, { pad = 80, max = 1.5, ms = 320, by = "me", full = false } = {}) {
   const inset = full ? { l: 0, t: 0, r: 0, b: 0 }   : W <= 700 ? { l: 0, t: 56, r: 0, b: 110 } : { l: 70, t: 56, r: document.body.classList.contains("sided") ? 332 : 0, b: 40 }, w = W - inset.l - inset.r, h = H - inset.t - inset.b;
