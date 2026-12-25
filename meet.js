@@ -7,8 +7,9 @@ import { emojis } from "./bar.js";
 import { frames } from "./export.js";
 import { face } from "./side.js";
 import { PEOPLE } from "./shapes.js";
-import { dial, invited, remote } from "./net.js";
+import { cloud, dial, invited, remote } from "./net.js";
 import { busy, making, pill, place } from "./place.js";
+import { finding, refsPill, searching } from "./refs.js";
 import { cam, dirty, goto, onMove, onPaint, store, toScreen, ui, viewBox } from "./view.js";
 
 let ws = null, wait = 500, cid = "", boot = "", live = null, dead = false, last = {}, skew = 0;
@@ -53,6 +54,7 @@ const WHY = {
   net: "インターネットにつながっていません。",
   old: "このページと、招いた人のアプリの版が違います。ページを開き直してもつながらないときは、招いた人に伝えてください。",
   lost: "つながりが切れました。つなぎ直しています。",
+  slow: "ボードを読み込めていません。インターネットの接続を確かめてください。つながると、自動で開きます。",
 };
 const tell = why => `${WHY[why] || "アプリとつながっていません。"}${joined && !live.readonly ? "書いた物は手元に残っていて、つながると保存されます。" : ""}`;
 /** つなぐ。切れたら間をあけてつなぎ直し、その間に書いた物は手元に持っておいて送り直す。 */
@@ -62,7 +64,7 @@ export function connect(s, ready, over) {
     ws = dial();
     ws.onmessage = e => take(JSON.parse(e.data), ready);
     let slow = 0;
-    ws.onslow = why => { if (++slow > 1) state(tell(why)); };  // 返事がないまま数秒たったら、待たせているわけを先に出す
+    ws.onslow = (why, sure) => { if (sure || ++slow > 1) state(tell(why)); };  // 返事がないまま数秒たったら、待たせているわけを先に出す
     ws.onclose = async e => {
       ui.peers.clear(); people(); dirty(2);
       if (e.code === 4003) return die(false);
@@ -73,7 +75,7 @@ export function connect(s, ready, over) {
     };
   };
   if (!invited) return state("招いた人から届いたリンクを、もう一度そのまま開いてください。");
-  if (remote) state("招いた人のホワイトボードに、つないでいます…");
+  if (remote) state(cloud ? "ボードを開いています…" : "招いた人のホワイトボードに、つないでいます…");
   go();
   addEventListener("beforeunload", e => { s.flush(); if (!s.saved && !dead && ws.readyState !== 1 && !keepLeft(true)) e.preventDefault(); });
   // 離れた人の線は、閉じるときに送りかけの分が消える。つながっていたなら、アプリが受け取ったと言っていない分だけを残す
@@ -106,6 +108,7 @@ function take(m, ready) {
     case "eph": heard(m.from, m.k, m.d || {}); break;
     case "making": making(m); center(); break;
     case "plan": place(m); break;
+    case "finding": finding(m); center(); break;
   }
 }
 const num = v => typeof v === "number" && isFinite(v);
@@ -213,8 +216,8 @@ export function center() {
     if (t.stop == null && !over) tick = setTimeout(center, 250);
   }
   if (v?.on) out.push(h("div.pill", {}, icon("vote"), h("span", {}, "投票中　残り ", h("b.clock", {}, Math.max(0, v.per - A.usedVotes())), "票"), h("small", {}, "クリックで1票、Shift を押しながらで取り消し"), !ro && h("button.btn.small.main", { onclick() { set({ "vote/on": null }); on.side("votes"); } }, "終わる")));
-  const p = pill(center); if (p) out.push(p);
-  if (busy()) beat = setTimeout(center, 1000);
+  for (const p of [pill(center), refsPill(center)]) if (p) out.push(p);
+  if (busy() || searching()) beat = setTimeout(center, 1000);
   $("#center").replaceChildren(...out);
 }
 export function timerPop(anchor) {

@@ -1,77 +1,11 @@
-// 会議の整理（organize.py がそろえた中身）を、ボードの部品にして並べる。文字の幅を測りながら、はみ出さない大きさと折り返しを決める。
+// 会議の整理（organize.py がそろえた中身）を、ボードの部品にして並べる。並べ方の土台は sheet.js、図と道のりは figures.js。
 // 左の列がまとめとやること。その右に、話題のまとまりごとの列が並ぶ。枠の中の1行は1つの論点で、左にきまったこと、右に残っていること。
-import { sized, textBox } from "./boxes.js";
+import { figure, route } from "./figures.js";
+import { block, cx, DIM, FIRST, FW, G, H, IN, INK, OK, P, phrase, PLAN, RULE, sheet, W, YET } from "./sheet.js";
 import { flow } from "./text.js";
 import { uid } from "./util.js";
 
-const OK = "#B4D9FF", YET = "#FFE680", FIRST = "#FFB5B0", DIM = "#6E6E73", INK = "#1D1D1F", RULE = "#D1D1D6";
-const W = 240, H = 160, G = 16, P = 28, IN = W * 3 + G * 2, FW = IN + P * 2, GX = 48, GY = 104, TOP = 344, TALL = 2700;
-const cx = i => P + i * (W + G);
-
-// ---- 折り返し ----
-const words = new Intl.Segmenter("ja", { granularity: "word" });
-const TAIL = new Set("は が を に で と も の へ や か から まで より など だけ ほど くらい ぐらい です ます でし まし た て だ な し する した して すれ さ せ れ られ れる られる せる ない なく なら ので のに けど たり たら ば う よう いる いた いて いく ある あっ ん ず ね よ こと もの ところ ため とき そう たい".split(" "));
-const [KANA, SHUT, STOP] = [/^[ぁ-んー]/, /^[、。，．・：；！？!?,.:;)）\]」』】〕…%％〜ー々]/, /[、。，．！？：」』）)]$/];
-/** この言葉の前で改行したときの、読みにくさ。 */
-function seam(a, b) {
-  if (SHUT.test(b) || /[（(「『【〔]$/.test(a)) return 50;
-  if (STOP.test(a)) return -.12;
-  if (TAIL.has(b)) return 3;
-  if (/[ぁ-ん]$/.test(a)) return KANA.test(b) ? .25 : 0;
-  return KANA.test(b) ? 2 : .7;  // 漢字やカタカナの続きは、1つの言葉かもしれない
-}
-/** 意味の切れ目で改行した文。行数を少なく、行の長さをなるべくそろえる。 */
-export function phrase(text, st, fs, width) {
-  return text.split("\n").map(line => {
-    if (flow(line, st, fs, Infinity).w <= width) return line;
-    const t = [...words.segment(line)].map(x => x.segment), n = t.length, size = t.map(x => flow(x, st, fs, Infinity).w), best = [[0, 0]];
-    for (let j = 1; j <= n; j++) {
-      let w = 0; best[j] = [Infinity, 0];
-      for (let i = j - 1; i >= 0; i--) {
-        w += size[i]; if (w > width && i < j - 1) break;
-        const slack = Math.max(0, 1 - w / width), c = best[i][0] + 1 + slack * slack * (j === n ? .3 : 1) + (j < n ? seam(t[j - 1], t[j]) : 0);
-        if (c < best[j][0]) best[j] = [c, i];
-      }
-    }
-    const cuts = []; for (let j = n; j > 0; j = best[j][1]) cuts.unshift(t.slice(best[j][1], j).join(""));
-    return cuts.join("\n");
-  }).join("\n");
-}
-
-// ---- 部品 ----
-function sheet() {
-  const out = [];
-  const put = (type, p) => { const it = { id: uid(), type, ...p }; Object.assign(it, sized(it)); out.push(it); return it; };
-  const text = (t, x, y, fs, p = {}, w = 0) => put("text", { text: w ? phrase(t, { b: p.b }, fs, w) : t, x, y, w: 10, h: 10, fs, auto: 1, ...p });
-  const shape = (kind, x, y, w, h, fill, p = {}) => put("shape", { kind, text: "", x, y, w, h, fill, stroke: "none", sw: 0, fs: 4, ...p });
-  const why = l => l?.length ? { why: l.join("\n") } : {};
-  /** 付箋。決まった大きさに収まるまで、文字を少しずつ小さくする。 */
-  const note = (n, color, x, y) => {
-    const it = { type: "sticky", x, y, w: W, h: H, color, ...(n.tag ? { tags: [n.tag] } : {}), ...why(n.why) }, b = textBox({ ...it, text: "", fs: 19 }), room = b.h - (n.why?.length ? 6 : 0);
-    let fs = 19, t;
-    for (; ; fs--) { t = phrase(n.t, b.st, fs, b.w); if (fs <= 12 || flow(t, b.st, fs, b.w).h <= room) break; }
-    return put("sticky", { ...it, text: t, fs });
-  };
-  /** 表。列の幅は、中身の長さに合わせて分ける。 */
-  const table = (rows, x, y, w, fs, ws) => {
-    const long = (t, b) => Math.max(...t.split("\n").map(l => flow(l, { b }, fs, Infinity).w)) + 24;
-    if (!ws) {
-      const want = rows[0].map((_, j) => Math.min(340, Math.max(96, ...rows.map((r, i) => long(r[j] || "", !i))))), sum = want.reduce((a, b) => a + b, 0), low = 108;
-      ws = sum <= w ? want.map(v => v * w / sum) : want.map(v => Math.min(v, low) + Math.max(0, v - low) * (w - want.reduce((a, b) => a + Math.min(b, low), 0)) / want.reduce((a, b) => a + Math.max(0, b - low), 0));
-      ws = ws.map(Math.floor); ws[ws.length - 1] += w - ws.reduce((a, b) => a + b, 0);
-    }
-    const cells = {}; rows.forEach((r, i) => r.forEach((t, j) => { if (t) cells[`r${i}:c${j}`] = phrase(t, { b: !i }, fs, ws[j] - 22); }));
-    return put("table", { x, y, w: 10, h: 10, cols: ws.map((v, i) => ({ i: `c${i}`, w: v })), rows: rows.map((_, i) => ({ i: `r${i}`, h: 44 })), cells, fs, color: "#F2F6FB" });
-  };
-  return { out, put, text, shape, note, table, why };
-}
-/** 枠を1つ作る。fill は中身を置き、使った高さを返す。左上は 0,0。 */
-function block(title, fill, bg = "#FFFFFF") {
-  const s = sheet(), f = s.put("frame", { title, x: 0, y: 0, w: FW, h: 100, fill: bg });
-  const head = s.text(title.replace(" ", "　"), P, 24, 27, { b: 1 }, IN);
-  f.h = fill(s, 24 + head.h + 18) + P;
-  return { items: s.out, h: f.h };
-}
+const GX = 48, GY = 104, TOP = 344, TALL = 2700;
 
 // ---- 枠の中身 ----
 function gist(s, y, d) {
@@ -102,7 +36,7 @@ function points(s, y, d, pics) {
   s.text("きまったこと", cx(0), y, 16, { b: 1, tc: DIM }); s.text("まだ決まっていないこと", cx(1), y, 16, { b: 1, tc: DIM }); y += 32;
   for (const r of d.rows) {
     s.shape("rect", P, y, IN, 1, RULE); y += 12;
-    y += s.text(r.name, P, y, 20, { b: 1 }, IN).h + 10;
+    y += s.text(r.name, P, y, 20, { b: 1, ...(r.ask ? { ask: r.ask } : {}) }, IN - 60).h + 10;  // 右どなりに、参考資料の印が付く
     if (r.lead) y += s.text(r.lead, P, y - 4, 16, { tc: DIM }, IN).h + 8;
     if (r.done.length || r.open.length) {
       const a = r.done.length ? grid(s, r.done, OK, cx(0), y, 1) : s.text("まだない", cx(0), y + 4, 16, { tc: DIM }).h, b = r.open.length ? grid(s, r.open, YET, cx(1), y, 2) : s.text("残りはない", cx(1), y + 4, 16, { tc: DIM }).h;
@@ -110,6 +44,7 @@ function points(s, y, d, pics) {
     }
     for (const id of r.shots) if (pics[id]) y += picture(s, pics[id], cx(1), y, W * 2 + G) + 16;
     if (r.compare) y = compared(s, y, r.compare) + 20;
+    if (r.chart) y = figure(s, y, r.chart) + 20;
     y += 4;
   }
   return y - 24;
@@ -122,7 +57,7 @@ function steps(s, y, d, pics) {
   if (d.lead) y += s.text(d.lead, P, y, 18, {}, IN).h + 20;
   let up = null;
   for (const r of d.rows) {
-    const name = s.shape("round", P, y, W - 24, 52, INK, { text: phrase(r.name, { b: 1 }, 19, W - 60), fs: 19, b: 1, tc: "#FFFFFF" });
+    const name = s.shape("round", P, y, W - 24, 52, INK, { text: phrase(r.name, { b: 1 }, 19, W - 60), fs: 19, b: 1, tc: "#FFFFFF", ...(r.ask ? { ask: r.ask } : {}) });
     if (up) s.put("line", { a: { id: up.id, u: .08, v: 1 }, b: { id: name.id, u: .08, v: 0 }, route: "straight", color: "#8E8E93", sw: 3, sa: "none", sb: "arrow" });
     up = name;
     let h = name.h; if (r.lead) h += 10 + s.text(r.lead, P + 36, y + h + 10, 14, { tc: DIM }, W - 64).h;
@@ -131,6 +66,7 @@ function steps(s, y, d, pics) {
     let q = Math.ceil(all.length / 2) * (H + G) - (all.length ? G : 0);
     for (const id of r.shots) if (pics[id]) q += (q && 16) + picture(s, pics[id], cx(1), y + q + (q && 16), W * 2 + G);
     if (r.compare) { const at = Math.max(h, q) + 16; q = compared(s, y + at, r.compare) - y; }
+    if (r.chart) { const at = Math.max(h, q) + 16; q = figure(s, y + at, r.chart) - y; }
     y += Math.max(h, q) + 34;
   }
   return y - 34;
@@ -195,9 +131,11 @@ export function arrange(d, { pics = {}, live = false } = {}) {
   if (d.premise.length || d.decided.length) left.push(block(no(d.premise.length && d.decided.length ? "前提と、きまったこと" : d.decided.length ? "きまったこと" : "前提"), (s, y) => gist(s, y, d), "#D5E0EE"));
   if (d.todos.length) left.push(block(no("やること"), (s, y) => tickets(s, y, d.todos), "#DDEDE4"));
   if (d.first.notes.length) left.push(block(no(d.first.title), (s, y) => y + grid(s, d.first.notes, FIRST, P, y, 3)));
+  if (d.route) left.push(block(no("決めるまでの道のり（提案）"), (s, y) => route(s, y, d.route, "会議で出た話ではなく、残っていることから考えた提案です。"), "#F3EFFC"));
   if (left.length) groups.push({ title: ["まとめ", d.todos.length && "やること"].filter(Boolean).join("・"), cols: [left] });
   for (const c of d.chapters) {
-    const list = c.sections.map(x => block(no(x.title), (s, y) => x.kind === "flow" ? steps(s, y, x, pics) : x.kind === "compare" ? compared(s, x.lead ? y + s.text(x.lead, P, y, 18, {}, IN).h + 16 : y, x.compare) : points(s, y, x, pics)));
+    const lead = (s, y, x) => x.lead ? y + s.text(x.lead, P, y, 18, {}, IN).h + 16 : y;
+    const list = c.sections.map(x => block(no(x.title), (s, y) => x.kind === "flow" ? steps(s, y, x, pics) : x.kind === "compare" ? compared(s, lead(s, y, x), x.compare) : x.kind === "chart" ? figure(s, lead(s, y, x), x.chart, x.title) : points(s, y, x, pics), "#FFFFFF", x.ask));
     let cols; for (let k = 1; k <= list.length; k++) { cols = split(list, k); if (Math.max(...cols.map(l => l.reduce((a, b) => a + b.h + GY, -GY))) <= TALL) break; }
     groups.push({ title: c.title, cols });
   }
@@ -207,7 +145,7 @@ export function arrange(d, { pics = {}, live = false } = {}) {
   const say = d.lead ? s.text(d.lead, 0, 108, 26, { b: 1 }, Math.max(wide, 900)).h : 0, base = Math.max(TOP, 108 + say + 200);
   const has = c => groups.some(g => g.cols.flat().some(b => b.items.some(i => i.type === "sticky" && i.color === c)));
   let kx = Math.max(big.w + 70, 560);
-  for (const [c, t] of [[FIRST, d.first.title], [YET, "まだ決まっていない"], [OK, "きまった"]]) if (has(c)) { s.shape("rect", kx, 24, 30, 30, c, { stroke: RULE, sw: 1 }); kx += 40 + s.text(t, kx + 40, 27, 20).w + 34; }
+  for (const [c, t] of [[FIRST, d.first.title], [YET, "まだ決まっていない"], [OK, "きまった"], [PLAN, "提案"]]) if (has(c)) { s.shape("rect", kx, 24, 30, 30, c, { stroke: RULE, sw: 1 }); kx += 40 + s.text(t, kx + 40, 27, 20).w + 34; }
   let x = 0, low = 0;
   groups.forEach((g, i) => {
     const w = g.cols.length * (FW + GX) - GX;

@@ -4,7 +4,7 @@ import { ICE, Pipe, VERSION, gather, onLost, pack, room, unpack } from "./rtc.js
 import { api, sleep } from "./util.js";
 
 const site = document.documentElement.dataset.site;  // 公開用のページにだけ、取り次ぎの一覧が書いてある（site.py）
-export const remote = site != null;
+export const remote = site != null, cloud = false;  // cloud は、claude.ai に置いたページ（cloud.js）でだけ true
 const [, at = "", key] = remote ? /^#([\w-]{1,40})\.([\w-]{20,80})$/.exec(location.hash) || [] : ["", location.pathname.split("/").pop()];
 export const board = at, invited = !remote || !!key;
 if (remote) addEventListener("hashchange", () => location.reload());

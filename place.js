@@ -10,7 +10,9 @@ import { clean } from "./store.js";
 import { box, cross, fitAll, goto, store, ui } from "./view.js";
 
 const GAP = 240;
-const same = (a, b) => { const flat = o => JSON.stringify(Object.entries(clean(o)).filter(([k, v]) => k !== "z" && v != null).sort((p, q) => p[0] < q[0] ? -1 : 1)); return flat(a) === flat(b); };
+// 参考資料は、並べたあとに裏で付くので、手を入れたとはみなさない。新しい版の同じ論点へ引き継ぐ
+const OWN = new Set(["z", "refs", "ask"]);
+const same = (a, b) => { const flat = o => JSON.stringify(Object.entries(clean(o)).filter(([k, v]) => !OWN.has(k) && v != null).sort((p, q) => p[0] < q[0] ? -1 : 1)); return flat(a) === flat(b); };
 const boxes = l => l.filter(i => i.type !== "line" && i.type !== "comment").map(box);
 const right = () => { const all = union(boxes(store.sorted)); return all ? { x: all.x + all.w + GAP, y: all.y } : { x: 0, y: 0 }; };
 
@@ -29,6 +31,17 @@ function shift(i, dx, dy) {
   return i.x == null || i.type === "mind" && i.up || i.type === "comment" && i.on ? null : [i.id, { x: i.x + dx, y: i.y + dy }];
 }
 
+/** 前の版の参考資料を、同じことを調べる論点か、同じ文の部品に渡す。人が足した資料の行き先がなければ true。 */
+function inherit(old, items) {
+  const by = new Map(), key = i => [i.ask && `a:${i.ask}`, i.text && `t:${i.text.replaceAll("\n", "")}`].filter(Boolean); let lost = false;
+  for (const i of items) for (const k of key(i)) if (!by.has(k)) by.set(k, i);
+  for (const i of old) if (Object.keys(i.refs || {}).length) {
+    const to = key(i).map(k => by.get(k)).find(Boolean);
+    if (to) Object.assign(to, { refs: { ...to.refs, ...i.refs }, ask: to.ask || i.ask }); else if (Object.values(i.refs).some(r => r?.by)) lost = true;
+  }
+  return lost;
+}
+
 export function place(m) {
   if (store.readonly || store.meta.plan === m.n || store.meta.part === m.n) return;
   if (ui.drag || store.txn && !ui.edit) return void setTimeout(() => place(m), 300);  // 動かしている途中には割り込まない
@@ -36,7 +49,7 @@ export function place(m) {
   const { data, n } = m, r = arrange(data, { pics: m.pics, live: m.live }), empty = !store.sorted.length, prev = data.part ? null : before(m.was || {}), ops = [], gone = new Set();
   let at = right();
   if (prev) {
-    const { old, added, area, kept } = prev;
+    const { old, added, area } = prev, kept = prev.kept = inherit(old, r.items) || prev.kept;
     if (kept) {
       const dx = at.x - area.x, dy = 0, tag = { type: "text", text: "前の版", x: at.x, y: area.y - 70, w: 10, h: 10, fs: 36, b: 1, auto: 1, tc: "#6E6E73", z: store.top() };
       for (const i of [...old, ...added]) { gone.add(i.id); const op = shift(i, dx, dy); if (op) ops.push(op); }

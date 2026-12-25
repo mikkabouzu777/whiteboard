@@ -260,7 +260,7 @@ export function pasteLook() {
 /** 付箋・図形・カード・文字を、中の言葉を残したまま別の種類に変える。 */
 export function convert(to) {
   store.change(selected().filter(i => !i.locked && ["sticky", "shape", "card", "text"].includes(i.type) && i.type !== to).map(i => {
-    const keep = { x: i.x, y: i.y, z: i.z, g: i.g, by: i.by, text: i.text || "", link: i.link, tags: i.tags, why: i.why, r: i.r }, c = i.type === "shape" ? i.fill : i.type === "text" ? i.bg : i.color, col = c && c !== "none" ? c : null;
+    const keep = { x: i.x, y: i.y, z: i.z, g: i.g, by: i.by, text: i.text || "", link: i.link, tags: i.tags, why: i.why, refs: i.refs, ask: i.ask, r: i.r }, c = i.type === "shape" ? i.fill : i.type === "text" ? i.bg : i.color, col = c && c !== "none" ? c : null;
     const n = to === "sticky" ? { type: to, w: 200, h: 200, color: col || "#FFE680" } : to === "shape" ? { type: to, kind: "round", w: Math.max(i.w, 160), h: Math.max(Math.min(i.h, 200), 80), fill: col || "#FFFFFF", stroke: "#1D1D1F", sw: 2 }
       : to === "card" ? { type: to, w: 280, h: 90, color: col && inkOn(col) ? col : "#007AFF", st: "todo" } : { type: to, w: Math.max(i.w, 200), h: 30, fs: 20, auto: 0 };
     const it = { ...keep, ...n };
@@ -296,7 +296,7 @@ export const newMind = at => { const id = add({ type: "mind", x: at.x - 70, y: a
 // ---- つながった隣を作る ----
 export function neighbor(id, side, at) {
   const it = store.get(id), { x: dx, y: dy } = { t: { x: 0, y: -1 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 }, r: { x: 1, y: 0 } }[side];
-  const copy = structuredClone(clean(it)); for (const k of [...STRIP, "text", "g", "link", "tags", "why", "locked", "r"]) delete copy[k];
+  const copy = structuredClone(clean(it)); for (const k of [...STRIP, "text", "g", "link", "tags", "why", "refs", "ask", "locked", "r"]) delete copy[k];
   const gap = 90, base = ["image", "table", "emoji", "card", "text"].includes(it.type) ? { type: "shape", kind: "round", w: 180, h: 100, fill: "#FFFFFF", stroke: "#1D1D1F", sw: 2 } : copy;
   const c = mid(it), hw = base.w / 2, hh = base.h / 2;
   let x = at ? at.x - hw + dx * hw : c.x + dx * (it.w / 2 + gap + hw) - hw, y = at ? at.y - hh + dy * hh : c.y + dy * (it.h / 2 + gap + hh) - hh;

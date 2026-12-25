@@ -151,7 +151,7 @@ ed.addEventListener("input", () => {
   if (!it) return;
   const k = field(it), v = cut(ed.value, 20000);
   const next = ui.cell ? { ...it, cells: { ...it.cells, [ui.cell]: v } } : { ...it, [k]: v };
-  store.change([[it.id, { [k]: v || null, ...sized(next) }]]);
+  store.change([[it.id, { [k]: v || null, ...(it.ask && k === "text" && !ui.cell ? { ask: null } : {}), ...sized(next) }]]);  // 文を書き直したら、前の文から作った「調べること」は使わない
   aim(120);
 });
 ed.addEventListener("keydown", e => {

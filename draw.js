@@ -92,8 +92,16 @@ export const reactions = it => {
   return [...n].map(([ch, who], i) => ({ ch, who, x: 6 + i * 48, y: it.h - 10, w: 44, h: 24 }));
 };
 /** 経緯を開く下矢印の場所。部品の右下の内側に、小さく出す。 */
-export const whyBox = (it, zoom) => { const k = 1 / Math.max(zoom, .7), w = 22 * k, h = 18 * k; return { x: it.w - w - 4 * k, y: it.h - h - 2 * k, w, h, k }; };
-export const hasWhy = (it, zoom) => !!it.why && !!it.w && it.w * zoom >= 44;
+const whyBox = (it, zoom) => { const k = 1 / Math.max(zoom, .7), w = 22 * k, h = 18 * k; return { x: it.w - w - 4 * k, y: it.h - h - 2 * k, w, h, k }; };
+const hasWhy = (it, zoom) => !!it.why && !!it.w && it.w * zoom >= 44;
+/** 参考資料の印の場所。文字の右どなり。ほかの部品では、右上のふちに乗せる。 */
+const refsBox = (it, zoom) => { const k = 1 / Math.max(zoom, .7), w = (count(it) > 9 ? 48 : 41) * k, h = 22 * k; return it.type === "text" ? { x: it.w + 10 * k, y: (it.h - h) / 2, w, h, k } : { x: it.w - w - (it.link ? 30 : 14) * k, y: -h / 2, w, h, k }; };
+/** 参考資料。ウェブの番地だけを使い、古い順に並べる。 */
+export const refsOf = it => Object.entries(it?.refs || {}).filter(([, r]) => typeof r?.u === "string" && /^https?:\/\/./.test(r.u)).sort((a, b) => (a[1].o || 0) - (b[1].o || 0));
+const count = it => it.refs ? refsOf(it).length : 0, hasRefs = (it, zoom) => zoom >= .25 && !!it.w && count(it) > 0;
+/** 部品に付く、押すと面が開く印。 */
+export const MARKS = { why: { box: whyBox, has: hasWhy }, refs: { box: refsBox, has: hasRefs } };
+const BOOK = new Path2D("M10 5.6C8.5 4.4 6.3 4 3.5 4.2v10.4c2.8-.2 5 .2 6.5 1.4 1.5-1.2 3.7-1.6 6.5-1.4V4.2C13.7 4 11.5 4.4 10 5.6zM10 5.6V16");
 export const votesOf = (it, sid, uid) => { let n = 0; for (const k in it.votes || {}) { const [s, u] = k.split(":"); if (s === sid && (!uid || u === uid)) n += it.votes[k]; } return n; };
 export const VOTABLE = new Set(["sticky", "shape", "card", "image", "text", "mind"]);
 
@@ -194,6 +202,12 @@ export function drawItem(ctx, it, env) {
     if (it.type === "image") { ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(cx, cy, 9 * k, 0, 7); ctx.fill(); }  // 写真の上でも見えるように
     ctx.save(); ctx.globalAlpha *= on ? 1 : .6; ctx.strokeStyle = it.type === "image" ? "#1D1D1F" : inkOn(it.type === "sticky" ? it.color : it.fill || it.bg) || "#1D1D1F"; ctx.lineWidth = 2 * k; ctx.lineCap = ctx.lineJoin = "round"; ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(cx - 6 * k, cy - d); ctx.lineTo(cx, cy + d); ctx.lineTo(cx + 6 * k, cy - d); ctx.stroke(); ctx.restore();
+  }
+  if (!env.plain && hasRefs(it, zoom)) {
+    const { x, y, w, h, k } = refsBox(it, zoom);
+    ctx.save(); ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = "#C7C7CC"; ctx.lineWidth = k; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill(); ctx.stroke();
+    ctx.font = `600 ${12.5 * k}px ${FONTS.g}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#0060DF"; ctx.fillText(count(it), x + w - 13 * k, y + h * .54);
+    ctx.translate(x + 7 * k, y + 3.4 * k); ctx.scale(.76 * k, .76 * k); ctx.strokeStyle = "#0060DF"; ctx.lineWidth = 1.7; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(BOOK); ctx.restore();
   }
   if (env.vote && VOTABLE.has(it.type)) {
     const n = votesOf(it, env.vote.id, env.vote.on ? env.uid : null);

@@ -82,6 +82,9 @@ const P = {
   fit: '<path d="M3.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2M13 3.5h2A1.5 1.5 0 0 1 16.5 5v2M16.5 13v2a1.5 1.5 0 0 1-1.5 1.5h-2M7 16.5H5A1.5 1.5 0 0 1 3.5 15v-2"/>',
   minus: '<path d="M4.5 10h11"/>', tag: '<path d="M3.5 4.5v5.2l7 6.8 6-6-7-6.8H4.5a1 1 0 0 0-1 1zM7 7v.1"/>',
   laser: '<circle cx="10" cy="10" r="2.5"/><path d="M10 3v2.5M10 14.5V17M3 10h2.5M14.5 10H17M5 5l1.7 1.7M13.3 13.3 15 15M15 5l-1.7 1.7M6.7 13.3 5 15"/>',
+  refs: '<path d="M10 5.6C8.5 4.4 6.3 4 3.5 4.2v10.4c2.8-.2 5 .2 6.5 1.4 1.5-1.2 3.7-1.6 6.5-1.4V4.2C13.7 4 11.5 4.4 10 5.6zM10 5.6V16"/>',
+  chart: '<circle cx="7.6" cy="10" r="4.8"/><circle cx="12.4" cy="10" r="4.8"/>',
+  route: '<circle cx="5" cy="15" r="1.8"/><path d="M6.8 15h5.4a2.6 2.6 0 0 0 0-5.2H8.4a2.6 2.6 0 0 1 0-5.2h6M12.4 2.6l2.2 2-2.2 2"/>',
   why: '<path d="M4 4.5h12M4 8h12"/><path d="M6.5 11.5h7l-3.5 4z" fill="currentColor"/>',
   swap: '<path d="M4 7h11M12 4l3 3-3 3M16 13H5M8 10l-3 3 3 3"/>', front: '<rect x="7" y="7" width="9.5" height="9.5" rx="1.8" fill="currentColor"/><path d="M4 12.5A1 1 0 0 1 3.5 12V5A1.5 1.5 0 0 1 5 3.5h7"/>',
 };
@@ -183,8 +186,12 @@ export async function api(path, body, opt = {}) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || (r.status === 413 ? "ファイルが大きすぎます。" : "うまくいきませんでした。もう一度試してください。"));
   return r.json();
 }
+/** ファイルの渡し方を替える所。claude.ai では、ページから直にダウンロードできない。 */
+export const out = { save: null };
 export function download(blob, name) {
-  const a = h("a", { href: URL.createObjectURL(blob), download: name.replace(/[\\/:*?"<>|]/g, "_") });
+  name = name.replace(/[\\/:*?"<>|]/g, "_");
+  if (out.save) return out.save(blob, name);
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }

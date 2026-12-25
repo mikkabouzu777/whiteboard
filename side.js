@@ -3,16 +3,19 @@ import { $, ago, api, btn, closePop, cut, dialog, h, icon, pop, popKey, toast, u
 import * as A from "./actions.js";
 import * as edit from "./edit.js";
 import { label } from "./boxes.js";
-import { pinBox, VOTABLE, votesOf } from "./draw.js";
+import { pinBox, refsOf, VOTABLE, votesOf } from "./draw.js";
 import { frames } from "./export.js";
 import { linkDialog, drop } from "./bar.js";
 import { fromMeeting } from "./meeting.js";
 import { on, setTool } from "./input.js";
-import { box, cam, dirty, fitAll, goto, selected, setStore, store, toScreen, ui, union } from "./view.js";
+import { box, cam, cross, dirty, fitAll, goto, selected, setStore, store, toScreen, ui, union } from "./view.js";
 import { Store } from "./store.js";
 import { sizeOf } from "./mind.js";
 import { STICKY } from "./shapes.js";
 import { url } from "./net.js";
+import { findRefs } from "./refs.js";
+import { figure, route } from "./figures.js";
+import { block, FW, OK, YET } from "./sheet.js";
 
 const el = $("#side");
 let open = null;
@@ -97,12 +100,12 @@ function search() {
   const q = h("input", { type: "search", placeholder: "ボードの中の言葉", "aria-label": "探す言葉", value: search.q || "", oninput: () => run(), onkeydown(e) { if (e.key === "Enter" && !e.isComposing) { const l = found(); if (l.length) { search.n = ((search.n ?? -1) + (e.shiftKey ? -1 : 1) + l.length) % l.length; jumpTo(l[search.n]); q.focus(); } } if (e.key === "Escape") hide(); } });
   const out = h("div");
   const norm = s => s.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
-  const found = () => { const w = norm(q.value.trim()); return w ? store.sorted.filter(i => norm(`${label(i)} ${(i.tags || []).join(" ")} ${i.why || ""}`).includes(w)) : []; };
+  const found = () => { const w = norm(q.value.trim()); return w ? store.sorted.filter(i => norm(`${label(i)} ${(i.tags || []).join(" ")} ${i.why || ""} ${refsOf(i).map(([, r]) => `${r.t} ${r.n || ""}`).join(" ")}`).includes(w)) : []; };
   const run = search.run = () => {
     if (search.q !== q.value) search.n = null;
     search.q = q.value;
     const l = found();
-    out.replaceChildren(!q.value.trim() ? empty("付箋・図形・カード・表・コメントの文字と、経緯から探します。") : l.length ? h("ul.rows", {}, l.slice(0, 200).map(i => h("li", {}, h("button", { onclick: () => jumpTo(i) }, h("i.chip", { vars: { "--c": i.color || i.fill || "#D1D1D6" } }), h("span.two", {}, label(i)))))) : empty("見つかりませんでした。"));
+    out.replaceChildren(!q.value.trim() ? empty("付箋・図形・カード・表・コメントの文字と、経緯・参考資料から探します。") : l.length ? h("ul.rows", {}, l.slice(0, 200).map(i => h("li", {}, h("button", { onclick: () => jumpTo(i) }, h("i.chip", { vars: { "--c": i.color || i.fill || "#D1D1D6" } }), h("span.two", {}, label(i)))))) : empty("見つかりませんでした。"));
   };
   run();
   return [h("div.group", {}, q), out];
@@ -139,7 +142,8 @@ function votes() {
 // ---- AI ----
 const HOW = [["ideas", "アイデア", "テーマを書く（例：新しい展示の見せ方）", "付箋を出す"], ["sort", "付箋に分ける", "会議のメモや、長い文章を貼る", "付箋に分ける"], ["mind", "マインドマップ", "広げたいテーマか、もとの文章", "マインドマップにする"], ["flow", "流れ図", "手順の説明を書く", "流れ図にする"]];
 let job = null;
-const memo = { how: "ideas", text: "", n: 12, meeting: "" };
+const memo = { how: "ideas", text: "", n: 12, meeting: "", chart: "" };
+const CHART = [["", "合う図を選んでもらう"], ["venn", "ベン図（共通と違い）"], ["quad", "四象限（2つの物差し）"], ["scale", "両はしの軸（ちょうどよい所）"], ["tree", "問いの分解（枝分かれ）"]];
 async function work(b, body, done) {
   if (job) return job.abort();
   job = new AbortController();
@@ -162,13 +166,19 @@ function ai() {
   } }, icon("ai"), h("span", {}, how[3]));
   const c = h("button.btn.wide", { disabled: texts.length < 3, onclick: () => work(c, { task: "cluster", text: texts.map((i, n) => `${n + 1}. ${i.text}`).join("\n") }, d => putCluster(d, texts)) }, icon("group"), h("span", {}, "似たものでまとめる"));
   const s = h("button.btn.wide", { disabled: texts.length < 2, onclick: () => work(s, { task: "summary", text: texts.map(i => `- ${i.text}`).join("\n") }, d => putSummary(d, texts)) }, icon("text"), h("span", {}, "要点をまとめる"));
+  const say = l => l.map((i, n) => `${n + 1}. ${[i.text, i.desc].filter(Boolean).join("　").replaceAll("\n", " ")}${i.color === OK ? "（きまった）" : i.color === YET ? "（まだ決まっていない）" : ""}`).join("\n");
+  const shape = h("select", { "aria-label": "図の形", onchange() { memo.chart = shape.value; } }, CHART.map(([k, n]) => h("option", { value: k }, n))); shape.value = memo.chart;
+  const f = h("button.btn.wide", { disabled: texts.length < 3, onclick: () => work(f, { task: "figure", text: `形：${shape.value ? shape.selectedOptions[0].textContent : "おまかせ"}\n\n${say(texts)}` }, d => putFigure(d, texts)) }, icon("chart"), h("span", {}, "図で整理する"));
+  const r = h("button.btn.wide", { disabled: !texts.length, onclick: () => work(r, { task: "route", text: say(texts) }, d => putRoute(d, texts)) }, icon("route"), h("span", {}, "決めるまでの道のりを考える"));
+  const k = h("button.btn.wide", { disabled: !texts.length, onclick: () => findRefs(texts.map(i => i.id)) }, icon("refs"), h("span", {}, "参考資料をウェブで探す"));
   return [
     h("h3", {}, "会議のまとめ"), h("button.btn.wide", { onclick: () => fromMeeting(A.board) }, icon("ai"), h("span", {}, store.meta.plan ? "まとめを新しくする" : "会議から作る")),
     h("h3.gap", {}, "新しく作る"),
     h("div.seg.four", {}, HOW.map(([k, n]) => h("button", { "aria-pressed": String(k === memo.how), onclick() { memo.how = k; draw(); } }, n))), t,
     memo.how === "ideas" ? h("label.line", {}, "枚数", (x => (x.value = memo.n, x))(h("select", { onchange(e) { memo.n = +e.target.value; } }, [6, 12, 20, 30].map(n => h("option", { value: n }, `${n}枚`))))) : h("label.line.group", { hidden: true }, "会議ログ", pick), go,
-    h("h3.gap", {}, texts.length ? `選んでいる${texts.length}枚を整理する` : "選んだ付箋を整理する"), !texts.length && h("p.hint", {}, "ボードの付箋を囲んで選ぶと使えます。"), c, s,
-    h("p.hint.gap", {}, "入力した文章と選んだ付箋の文字は、Claude に送られます。画像は送りません。")];
+    h("h3.gap", {}, texts.length ? `選んでいる${texts.length}枚を整理する` : "選んだ付箋を整理する"), !texts.length && h("p.hint", {}, "ボードの付箋を囲んで選ぶと使えます。"), c, s, h("div.pair", {}, h("div.group", {}, shape), f), r, k,
+    texts.length > 0 && h("p.hint", {}, "図と道のりは、もとの付箋を残したまま、空いた所に作ります。"),
+    h("p.hint.gap", {}, "入力した文章と選んだ付箋の文字は、Claude に送られます。画像は送りません。ウェブの検索に使うのは、人や会社の名前を除いた短い言葉だけです。")];
 }
 export const syncAI = () => { if (open === "ai" && !job && !el.contains(document.activeElement)) draw(); };
 
@@ -244,6 +254,25 @@ function putCluster(d, src) {
   store.change(plan.map(i => now.has(i.id) ? [i.id, { x: i.x + ox, y: i.y + oy, w: i.w, h: i.h, z: z + i.z, g: null, ...(now.get(i.id).type === "text" ? { auto: 0 } : {}) }] : [i.id, { $new: 1, ...(({ id, ...o }) => o)(i), x: i.x + ox, y: i.y + oy, z: z + i.z, by: A.me.name }]));
   A.select([]); fitTo(plan);
 }
+/** もとの付箋のそば（右）に置く。ふさがっていれば、ボードの右の空いた所へ。 */
+function beside(b, src) {
+  const near = union(src.map(box)), all = store.sorted.filter(i => i.type !== "comment").map(box), u = union(all), at = { x: near.x + near.w + 80, y: near.y, w: FW, h: b.h };
+  const p = all.some(r => cross(r, { x: at.x - 20, y: at.y - 40, w: at.w + 40, h: at.h + 60 })) ? { x: u.x + u.w + 120, y: near.y } : at, z = store.top();
+  store.change(b.items.map(({ id, ...i }, n) => {
+    if (i.x != null) { i.x += p.x; i.y += p.y; }
+    for (const e of ["a", "b"]) if (i.type === "line" && !i[e].id) i[e] = { x: i[e].x + p.x, y: i[e].y + p.y };
+    return [id, { $new: 1, ...i, z: z + n, by: A.me.name }];
+  }));
+  A.select([]); fitTo(b.items);
+}
+function putFigure(d, src) {
+  if (!d.chart) return toast(`図にしませんでした。${str(d.reason)}`, { ms: 15000 });
+  const own = i => { const n = src[i.id - 1]; return n ? { ...i, t: n.text.replaceAll("\n", ""), color: n.type === "sticky" ? n.color : YET, why: [...str(n.why, 5000).split("\n"), ...i.why].filter(Boolean) } : i; }, c = d.chart;
+  for (const [o, k] of [[c.a, "items"], [c.b, "items"], [c, "both"], [c, "items"], ...(c.branches || []).map(b => [b, "items"])]) if (o?.[k]) o[k] = o[k].map(own);
+  if (c.cells) c.cells = c.cells.map(l => l.map(own));
+  beside(block(c.title || "図", (s, y) => figure(s, y, c, c.title)), src);
+}
+function putRoute(d, src) { beside(block(d.title || "決めるまでの道のり", (s, y) => route(s, y, d), "#F3EFFC"), src); }
 function putSummary(d, src) {
   const pts = arr(d.points).map(p => `・${str(p)}`); if (!pts.length) throw new Error("空");
   const b = union(src.map(box)), id = A.add({ type: "shape", kind: "round", x: b.x + b.w + 40, y: b.y, w: 420, h: 120, fill: "#FFFFFF", stroke: "#007AFF", sw: 2, fs: 17, al: "l", va: "t", text: `${str(d.title, 80)}\n\n${pts.join("\n")}` });

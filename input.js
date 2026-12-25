@@ -1,5 +1,5 @@
 // マウス・ペン・指・キーボード。押してから離すまでの動きを1つずつ「手つき」として持つ。
-import { $, clamp, closePop, toast, uid } from "./util.js";
+import { $, clamp, closePop, h, toast, uid } from "./util.js";
 import * as A from "./actions.js";
 import * as edit from "./edit.js";
 import { EDITABLE, sized, tableGeo } from "./boxes.js";
@@ -7,10 +7,10 @@ import { reactions, VOTABLE } from "./draw.js";
 import { lineGeo, mid, sides, spin } from "./route.js";
 import { rootOf } from "./mind.js";
 import { loosen } from "./store.js";
-import { box, cam, CONNECT, connectDots, cross, dirty, fitAll, goto, halt, handleAt, handles, hitAt, frameAt, hits, holds, local, look, selBox, selected, store, toScreen, toWorld, ui, union, viewBox, whyAt, zoomAt } from "./view.js";
+import { box, cam, CONNECT, connectDots, cross, dirty, fitAll, goto, halt, handleAt, handles, hitAt, frameAt, hits, holds, local, look, selBox, selected, store, toScreen, toWorld, ui, union, viewBox, markAt, zoomAt } from "./view.js";
 
 const cv = $("#over");
-export const on = { menu() {}, thread() {}, card() {}, tool() {}, emit() {}, present() {}, side() {}, help() {}, newComment() {}, free() {}, why() {}, whyShut() {} };
+export const on = { menu() {}, thread() {}, card() {}, tool() {}, emit() {}, present() {}, side() {}, help() {}, newComment() {}, free() {}, why() {}, refs() {}, shut() {} };
 let g = null, space = false, panned = false, lastEvt = null;
 const MIN = 8;
 
@@ -322,8 +322,8 @@ function putNew(e) {
 // ---- 選ぶ ----
 function down(e) {
   const p = at(e), S = { x: e.clientX, y: e.clientY }, finger = e.pointerType === "touch";
-  const why = e.button === 0 && !space && whyFor(e, p);
-  if (why) { const shut = on.whyShut(e); return pan(e, () => { if (shut !== why.id) on.why(why.id); }); }
+  const mark = e.button === 0 && !space && markFor(e, p);
+  if (mark) { const { k, it } = mark, shut = on.shut(e); return pan(e, () => { if (shut !== k + it.id) on[k](it.id); }); }
   if (e.button === 1 || e.button === 0 && space || ui.tool === "hand" || ui.frame && ui.tool !== "laser" && ui.tool !== "pen") return pan(e, () => ui.frame && on.present("next"));
   if (e.button === 2) return pan(e);
   if (e.button !== 0 && e.button !== 5) return null;
@@ -370,14 +370,14 @@ function down(e) {
   const blank = () => { const f = !e.shiftKey && !finger && frameAt(p); A.select(f && !f.locked ? [f.id] : []); };
   return finger ? pan(e, blank) : marquee(e, blank);
 }
-/** 押した所にある、経緯の下矢印。矢印の真上でなければ、選んである部品の角や線の端を優先する。 */
-function whyFor(e, p) {
+/** 押した所にある、経緯や参考資料の印。印の真上でなければ、選んである部品の角や線の端を優先する。 */
+function markFor(e, p) {
   const finger = e.pointerType === "touch";
-  return ["select", "hand"].includes(ui.tool) && (whyAt(p) || !handleAt(e.clientX, e.clientY, finger ? 18 : 9) && whyAt(p, (finger ? 10 : 2) / cam.z)) || null;
+  return ["select", "hand"].includes(ui.tool) && (markAt(p) || !handleAt(e.clientX, e.clientY, finger ? 18 : 9) && markAt(p, (finger ? 10 : 2) / cam.z)) || null;
 }
 function reactAt(it, p) { const q = local(it, p); return reactions(it).find(r => q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h); }
 const badge = (it, p) => { const q = local(it, p), s = 20 / Math.max(cam.z, .5); return Math.hypot(q.x - it.w + s * .1, q.y - s * .1) < s * .7; };
-export const openLink = url => { if (/^https?:\/\//.test(url)) window.open(url, "_blank", "noopener,noreferrer"); };
+export const openLink = url => { if (/^https?:\/\//.test(url)) h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }).click(); };  // claude.ai では、window.open が使えない
 /** 押したまま少し待ってから動かしたら held、すぐ動かしたら quick。 */
 function slow(held, quick) {
   const t = performance.now(); let h = null;
@@ -428,7 +428,7 @@ const LIVE = new Set(["pen", "marker", "eraser", "laser"]), SLOP = 10;  // 指�
 /** 選んである部品を、指でもう一度押したか。押したら、その文字を書く。 */
 function again(e) {
   if (e.pointerType !== "touch" || ui.tool !== "select" || store.readonly || ui.vote?.on || ui.frame || ui.sel.size !== 1) return null;
-  const p = at(e), it = !whyFor(e, p) && hitAt(p);
+  const p = at(e), it = !markFor(e, p) && hitAt(p);
   return it && ui.sel.has(it.id) && !it.locked && writes(it) && !(it.link && badge(it, p)) && !(reactions(it).length && reactAt(it, p)) ? it.id : null;
 }
 cv.addEventListener("pointerdown", e => {
@@ -491,7 +491,7 @@ function hoverAt(e) {
   if (e.pointerType === "touch") return;
   const p = at(e);
   let cur = "", hov = null, dots = null;
-  if (whyFor(e, p)) { if (ui.hover || ui.dots) { ui.hover = ui.dots = null; dirty(2); } cv.style.cursor = "pointer"; return; }
+  if (markFor(e, p)) { if (ui.hover || ui.dots) { ui.hover = ui.dots = null; dirty(2); } cv.style.cursor = "pointer"; return; }
   if (ui.tool === "select" && !ui.frame) {
     if (!store.readonly) { dots = connectDots().find(d => Math.hypot(d.x - e.clientX, d.y - e.clientY) < 13)?.side || null; }
     const k = !dots && handleAt(e.clientX, e.clientY), it = !k && !dots && hitAt(p);
@@ -513,7 +513,7 @@ function write(it, p) {
 cv.addEventListener("dblclick", e => {
   if (ui.tool !== "select" || store.readonly || ui.vote?.on || ui.frame) return;
   const p = at(e), it = hitAt(p);
-  if (whyFor(e, p)) return;
+  if (markFor(e, p)) return;
   if (!it) { const d = defaults("sticky"), id = A.add({ ...d, x: p.x - d.w / 2, y: p.y - d.h / 2 }); return edit.begin(id); }
   if (it.type === "comment" || edit.byTouch()) return;  // 指は、again で受けている
   A.select(it.id); write(it, p);

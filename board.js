@@ -7,11 +7,13 @@ import * as edit from "./edit.js";
 import { on, setTool } from "./input.js";
 import * as bar from "./bar.js";
 import * as side from "./side.js";
-import { justShut, openWhy, syncWhy } from "./why.js";
+import { openWhy, syncWhy } from "./why.js";
+import { openRefs, syncRefs } from "./refs.js";
+import { justShut } from "./beside.js";
 import * as meet from "./meet.js";
 import { exportDialog, thumb } from "./export.js";
 import { TEMPLATES } from "./templates.js";
-import { remote } from "./net.js";
+import { cloud, remote } from "./net.js";
 
 const { ui, dirty } = V, live = new Store();
 V.setStore(live);
@@ -19,7 +21,7 @@ V.setStore(live);
 on.menu = (x, y) => pop("ctx", { left: x, top: y, right: x, bottom: y - 8, width: 0 }, () => menu(bar.itemMenu()), { cls: "ctx" });
 on.tool = t => { bar.markTool(t); };
 on.side = k => k === null ? side.hide() : side.show(k);
-on.thread = side.openThread; on.newComment = side.newComment; on.card = side.cardDialog; on.crop = side.cropDialog; on.help = help; on.why = openWhy; on.whyShut = justShut;
+on.thread = side.openThread; on.newComment = side.newComment; on.card = side.cardDialog; on.crop = side.cropDialog; on.help = help; on.why = openWhy; on.refs = openRefs; on.shut = justShut;
 on.export = () => exportDialog(meet.role === "owner");
 edit.hooks.changed = (what, who) => {
   if (what === "locked") return toast("固定した部品です。右クリックから固定を外すと書けます。");
@@ -38,7 +40,7 @@ function changed(info) {
     const t = live.meta.title || "";
     if (t !== titled) { titled = t; document.title = t || "ホワイトボード"; if (document.activeElement !== $("#title")) $("#title").value = t; width(); }
   }
-  soon ||= setTimeout(() => { soon = 0; side.refresh(); syncWhy(); mini(); }, 200);
+  soon ||= setTimeout(() => { soon = 0; side.refresh(); syncWhy(); syncRefs(); mini(); }, 200);
   drawn = 0;
 }
 live.watch.add(changed);
@@ -50,10 +52,10 @@ title.addEventListener("change", () => live.change([["meta", { title: title.valu
 title.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) title.blur(); });
 $("#home").append(icon("home")); $("#menu").append(icon("dots"));
 $("#home").addEventListener("click", async () => { await save(); location.href = "/"; });
-$("#share").addEventListener("click", e => meet.sharePop(e.currentTarget));
+if (!cloud) $("#share").addEventListener("click", e => meet.sharePop(e.currentTarget));  // claude.ai では、claude.ai の共有の面が開く
 $("#menu").addEventListener("click", e => pop("menu", e.currentTarget, () => {
   const own = meet.role === "owner", ro = live.readonly;
-  return menu([["search", "探す", () => side.show("search"), "Ctrl+F"], ["frame", "枠の一覧", () => side.show("frames")], ["comment", "コメントの一覧", () => side.show("comments")], own && ["history", "前の版", () => side.show("history")], "-",
+  return menu([["search", "探す", () => side.show("search"), "Ctrl+F"], ["frame", "枠の一覧", () => side.show("frames")], ["comment", "コメントの一覧", () => side.show("comments")], cloud && ["people", "自分の名前", () => meet.askName()], own && ["history", "前の版", () => side.show("history")], "-",
     ["export", "書き出す", on.export], own && ["folder", "保存先を開く", () => api(`/api/boards/${A.board}/folder`, {}).catch(e => toast(e.message, { warn: 1 }))], !ro && ["grid", "背景", bar.bgDialog], "-",
     !ro && ["check", "全部選ぶ", () => A.select(live.sorted.filter(i => !i.locked && i.type !== "comment").map(i => i.id)), "Ctrl+A"], ["help", "使い方とキー", help, "?"]]);
 }));
@@ -91,7 +93,7 @@ function help() {
     matchMedia("(pointer: coarse)").matches && k("指で", ["押す", "選ぶ"], ["もう一度押す", "文字を書く"], ["外を押す", "書き終える"], ["1本でなぞる", "見る場所を動かす"], ["選んでからなぞる", "部品を動かす"], ["2本で広げる", "拡大・縮小"]),
     k("見る", ["ホイール", "拡大・縮小"], ["右ドラッグ", "動かす"], ["Space ドラッグ", "動かす"], ["Shift 1", "全体を見る"], ["Shift 2", "選んだ所を見る"], ["Ctrl 0", "100% にする"]),
     k("道具", ["V", "選ぶ"], ["N", "付箋"], ["T", "文字"], ["S", "図形"], ["L", "線"], ["P", "ペン"], ["M", "蛍光ペン"], ["E", "消しゴム"], ["F", "枠"], ["C", "コメント"], ["D", "カード"], ["K", "指し棒"]),
-    k("書く", ["ダブルクリック", "付箋を置く・文字を直す"], ["Tab", "隣に続きを作る"], ["右下の ⌄ を押す", "なぜそうなったかを開く"], ["Enter", "枝を足す（マインドマップ）"], ["Esc", "書き終える"]),
+    k("書く", ["ダブルクリック", "付箋を置く・文字を直す"], ["Tab", "隣に続きを作る"], ["右下の ⌄ を押す", "なぜそうなったかを開く"], ["本の印を押す", "参考資料を開く"], ["Enter", "枝を足す（マインドマップ）"], ["Esc", "書き終える"]),
     k("直す", ["Ctrl Z", "元に戻す"], ["Ctrl D", "複製"], ["Alt ドラッグ", "複製して動かす"], ["Ctrl G", "グループにする"], ["Ctrl K", "リンクを付ける"], ["]", "1つ手前へ"], ["[", "1つ奥へ"], ["Ctrl F", "探す"], ["Delete", "消す"])), [["閉じる", null, "main"]], "wide");
 }
 
@@ -108,14 +110,15 @@ meet.connect(live, m => {
   document.body.classList.toggle("guest", m.role !== "owner"); document.body.classList.toggle("readonly", live.readonly);
   title.readOnly = live.readonly; $("#undo").hidden = live.readonly;
   bar.buildTools(); bar.markTool(ui.tool); acts(); bar.resetBar(); drawn = 1;
-  if (m.role !== "owner") { $("#share").textContent = "名前"; $("#share").classList.remove("main"); } else if (first) { meet.watchShare(); import("./host.js"); }
+  if (cloud) { if (first) toast("見るだけの表示です。"); }
+  else if (m.role !== "owner") { $("#share").textContent = "名前"; $("#share").classList.remove("main"); } else if (first) { meet.watchShare(); import("./host.js"); }
   if (!first) return;
   first = false;
   V.fitAll({ ms: 0 }); dirty();
   const t = TEMPLATES.find(x => `#${x[0]}` === location.hash);
   if (location.hash && !remote) history.replaceState(null, "", location.pathname + location.search);
   if (t && live.items.size <= 1) { bar.drop(t[3](), { select: false }); live.undos.length = 0; bar.history(); }
-  if (m.role !== "owner" && !A.me.name) meet.askName(true);
+  if (m.role !== "owner" && !A.me.name && !cloud) meet.askName(true);
 }, () => { document.body.classList.add("readonly"); title.readOnly = true; $("#undo").hidden = true; setTool("select"); bar.buildTools(); bar.markTool(ui.tool); acts(); bar.resetBar(); });
 document.fonts?.ready.then(() => dirty());
 if (new URLSearchParams(location.search).has("debug")) window.wb = { store: live, V, A, ui, edit, bar, side, meet, setTool, closePop };

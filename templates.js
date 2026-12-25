@@ -4,6 +4,8 @@ import { layoutMind } from "./mind.js";
 import { drawItem } from "./draw.js";
 import { around, lineGeo, union } from "./route.js";
 import { uid } from "./util.js";
+import { figure, route } from "./figures.js";
+import { block, YET } from "./sheet.js";
 
 const Y = "#FFE680", O = "#FFC98A", R = "#FFB5B0", B = "#B4D9FF", G = "#C2EBA2", P = "#D8C8FF";
 const make = f => {
@@ -28,6 +30,9 @@ const lanes = (names, w = 480, h = 760) => k => names.forEach(([t, c, hint], i) 
   if (hint) k.text(hint, x + 28, 68, 15, { tc: "#6E6E73", auto: 0, w: w - 56 });
   k.note("", x + 28, 120, c); k.note("", x + 252, 120, c);
 });
+/** 会議のまとめと同じ図を、枠に入れたひな形にする。 */
+const framed = (title, draw, bg) => () => block(title, draw, bg).items.map((i, z) => ({ ...i, z: z + 1 }));
+const blank = (n, p = {}) => Array.from({ length: n }, () => ({ t: "", color: YET, ...p }));
 
 export const TEMPLATES = [
   ["brain", "アイデア出し", "まず数を出し、あとで似たものを集める", () => make(k => {
@@ -47,11 +52,20 @@ export const TEMPLATES = [
     const a = k.shape("pill", "始まり", 200, 0, 180, 70, "#DDF5E3", { fs: 16 }), b = k.shape("round", "手順1", 200, 140, 180, 90, "#FFFFFF", { fs: 16 }), c = k.shape("diamond", "うまくいった？", 180, 300, 220, 150, "#FFF4C2", { fs: 16 }), d = k.shape("round", "手順2", 200, 530, 180, 90, "#FFFFFF", { fs: 16 }), e = k.shape("round", "やり直す", 520, 330, 180, 90, "#FFE1DF", { fs: 16 }), f = k.shape("pill", "終わり", 200, 690, 180, 70, "#E5E5EA", { fs: 16 });
     k.line(a, b); k.line(b, c); k.line(c, d, "はい"); k.line(c, e, "いいえ"); k.line(e, b, "", {}, "t", "r"); k.line(d, f);
   })],
-  ["matrix", "2×2の表", "2つの軸で並べて、先にやることを決める", () => make(k => {
+  ["matrix", "四象限", "2つの軸で並べて、先にやることを決める", () => make(k => {
     k.frame("優先順位", 0, 0, 1100, 900); const s = [["すぐやる", G], ["計画してやる", B], ["空いたらやる", Y], ["やらない", "#E5E5EA"]];
     s.forEach(([t, c], i) => { const x = 110 + (i % 2) * 480, y = 60 + Math.floor(i / 2) * 380; k.shape("rect", "", x, y, 470, 370, "#FAFAFC", { stroke: "#D1D1D6", sw: 1 }); k.text(t, x + 20, y + 14, 22, { b: 1 }); k.note("", x + 20, y + 70, c, 180); });
     k.text("効果 大", 24, 230, 18, { tc: "#6E6E73" }); k.text("効果 小", 24, 610, 18, { tc: "#6E6E73" }); k.text("手間 小", 315, 840, 18, { tc: "#6E6E73" }); k.text("手間 大", 795, 840, 18, { tc: "#6E6E73" });
   })],
+  ["venn", "ベン図", "2つの案を比べて、共通にする所と分ける所を決める", framed("ベン図", (s, y) => figure(s, y, { kind: "venn", use: "どこを共通にして、どこを分けるか", a: { name: "案A", items: blank(2, { color: B }) }, b: { name: "案B", items: blank(2, { color: G }) }, both: blank(2) }))],
+  ["scale", "両はしの軸", "寄せすぎると困る2つの間で、ちょうどよい所を探す", framed("両はしの軸", (s, y) => figure(s, y, { kind: "scale", use: "どのあたりにするか", left: { name: "左はし（例：短い）", bad: "寄せすぎると困ること" }, right: { name: "右はし（例：長い）", bad: "寄せすぎると困ること" }, items: [15, 50, 85].map(at => ({ ...blank(1)[0], at })) }))],
+  ["tree", "問いの分解", "大きな問いを、重ならない小さな問いに分ける", framed("問いの分解", (s, y) => figure(s, y, { kind: "tree", use: "どの枝から手を付けるか", root: "大きな問い", link: "全部に答えれば、元の問いに答えられるように分ける", branches: ["分け方1", "分け方2", "分け方3"].map(name => ({ name, items: blank(2) })) }))],
+  ["whys", "なぜを掘る", "起きたことの理由を順にさかのぼり、直す所を見つける", () => make(k => {
+    k.frame("なぜを掘る", 0, 0, 1300, 560); k.text("なぜを掘る", 32, 24, 30, { b: 1 }); k.text("「〜だから」と右から左へ読み返して、つながるかを確かめる。人のせいで止めない。", 32, 74, 17, { tc: "#6E6E73" });
+    const l = ["起きたこと", "なぜ？", "それはなぜ？", "それはなぜ？", "直せる所"].map((t, i) => { k.text(t, 32 + i * 250, 140, 18, { b: 1 }); return k.note("", 32 + i * 250, 176, i === 0 ? R : i === 4 ? G : Y, 190); });
+    l.slice(1).forEach((n, i) => k.line(l[i], n, "", {}, "r", "l")); k.text("確かめた事実", 32, 400, 16, { b: 1, tc: "#6E6E73" }); for (let i = 1; i < 4; i++) k.shape("round", "", 32 + i * 250, 392, 190, 120, "#F7F7FA", { stroke: "none" });
+  })],
+  ["route", "決めるまでの道のり", "残っていることを、試す順番と決め手に分ける", framed("決めるまでの道のり", (s, y) => route(s, y, { goal: "どこまで決まれば、次へ進めるか", steps: ["いちばん先", "その次", "最後"].map(name => ({ name, do: ["やってみること"], judge: "こうなったら A、こうなったら B", settles: ["決まること"], why: [] })) }), "#F3EFFC")],
   ["swot", "SWOT", "強み・弱み・追い風・向かい風", () => make(k => [["強み", G, "内側のよい点"], ["弱み", R, "内側の足りない点"], ["追い風", B, "外側のよい変化"], ["向かい風", O, "外側の心配"]].forEach(([t, c, n], i) => {
     const x = (i % 2) * 564, y = Math.floor(i / 2) * 424; k.frame(t, x, y, 540, 400); k.text(t, x + 24, y + 20, 26, { b: 1 }); k.text(n, x + 24, y + 60, 15, { tc: "#6E6E73" }); k.note("", x + 24, y + 110, c); k.note("", x + 244, y + 110, c);
   }))],

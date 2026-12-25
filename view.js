@@ -1,6 +1,6 @@
 // 画面。どこを見ているかを持ち、部品の面と、選んだ印などの面を別々に描く。
 import { $, clamp } from "./util.js";
-import { drawItem, hasWhy, pinBox, reactions, VOTABLE, whenPic, whyBox } from "./draw.js";
+import { drawItem, MARKS, pinBox, reactions, VOTABLE, whenPic } from "./draw.js";
 import { around, lineGeo, nearLine, sides, spin, union } from "./route.js";
 export { union };
 import { shapePath } from "./shapes.js";
@@ -94,12 +94,12 @@ export function hitAt(p, ok = () => true) {
   for (let i = s.length - 1; i >= 0; i--) if (ok(s[i]) && hits(s[i], p)) return s[i];
   return null;
 }
-/** 経緯の下矢印が、そこに見えている部品。tol は、矢印のまわりの余り。 */
-export function whyAt(p, tol = 0) {
+/** そこに見えている印と、その部品。tol は、印のまわりの余り。 */
+export function markAt(p, tol = 0) {
   const s = store.sorted;
   for (let i = s.length - 1; i >= 0; i--) {
     const it = s[i];
-    if (hasWhy(it, cam.z)) { const b = whyBox(it, cam.z), q = local(it, p); if (q.x >= b.x - tol && q.x <= b.x + b.w + tol && q.y >= b.y - tol && q.y <= b.y + b.h + tol) return it; }
+    for (const k in MARKS) if (MARKS[k].has(it, cam.z)) { const b = MARKS[k].box(it, cam.z), q = local(it, p); if (q.x >= b.x - tol && q.x <= b.x + b.w + tol && q.y >= b.y - tol && q.y <= b.y + b.h + tol) return { k, it }; }
     if (it.type !== "frame" && hits(it, p, 0)) return null;
   }
   return null;
